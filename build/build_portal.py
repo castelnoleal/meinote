@@ -1,0 +1,14 @@
+import base64, json, pathlib
+R=pathlib.Path("/home/claude/meinote")
+tpl=(R/"portal.tpl.html").read_text(encoding="utf-8")
+offline={
+ "openers":"offline/index_openers_offline.html",
+ "midshift":"offline/index_midshift_offline.html",
+ "closers":"offline/index_closers_offline.html",
+ "pink":"offline/index_openers_ilovechrissandra_offline.html",
+}
+mei={k: base64.b64encode((R/v).read_bytes()).decode() for k,v in offline.items()}
+cfg={"announcement":"","allowRegister":True,"adminKeyHash":"76fa9fbec9f15cb26c44e068e76309694dc0a931fa140051f18911a954adcf80"}
+out=tpl.replace("__PORTAL_CFG__", json.dumps(cfg)).replace("__PORTAL_MEI__", json.dumps(mei))
+(R/"MeiNote_Portal.html").write_text(out, encoding="utf-8")
+print("MeiNote_Portal.html", round(len(out)/1024/1024,2), "MB")
