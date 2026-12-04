@@ -1,5 +1,5 @@
 import base64, re, pathlib
-R = pathlib.Path("/home/claude/meinote")
+R = pathlib.Path(__file__).resolve().parents[1]
 TOOLS = ["MeiScript_V.0.1.0.html","ccast-calculator.html","ccast-us-tz.html","missed-interaction-tracker.html"]
 SHIFTS = [
  ("index_openers.html","legacy/index_openers.html"),

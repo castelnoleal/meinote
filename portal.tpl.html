@@ -131,6 +131,8 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <label for="apServer">Announcement server URL</label><input id="apServer" placeholder="https://your-server/announcements">
       <div class="hint">The portal polls this for new announcements. Leave blank to turn announcements off.</div>
+      <label for="apRaw">MeiNote update source (raw base URL)</label><input id="apRaw" placeholder="https://raw.githubusercontent.com/you/repo/main/offline/">
+      <div class="hint">The portal pulls the latest MeiNote from here and caches it. Edits you push there reach everyone. Blank = use the baked-in copy only.</div>
       <label class="chk"><input type="checkbox" id="apReg"> Allow agents to create new accounts</label>
       <label for="apKey">Change admin key (optional)</label><input id="apKey" type="password" placeholder="Leave blank to keep current">
       <button class="btn sec" id="apSave">Save on this computer</button>
@@ -257,26 +259,56 @@ $("btnAdmin").onclick=async function(){
 $("adKey").addEventListener("keydown",function(e){if(e.key==="Enter")$("btnAdmin").click();});
 
 /* ---------- open the agent's MeiNote ---------- */
-var blobs={};
-function meiURL(shift){
-  if(blobs[shift])return blobs[shift];
-  var b64=MEI[shift]; if(!b64)return null;
-  var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-  blobs[shift]=URL.createObjectURL(new Blob([u],{type:"text/html"})); return blobs[shift];
-}
-function enterMei(user){
-  var shift=user.schedule||"openers", url=meiURL(shift);
-  if(!url){ alert("Your schedule isn't included in this file."); return; }
+var curBlob=null, curShift=null, curUser=null;
+function decodeEmbedded(shift){ var b64=MEI[shift]; if(!b64)return null; var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new TextDecoder("utf-8").decode(u); }
+function openMei(shift,user,html){
+  if(curBlob){ try{URL.revokeObjectURL(curBlob);}catch(e){} }
+  curBlob=URL.createObjectURL(new Blob([html],{type:"text/html"})); curShift=shift; curUser=user;
   $("meiTitle").textContent="MEINOTE "+(SCHED[shift]||shift).split(" ")[0];
   $("meiWho").textContent=user.eid+" · "+(SCHED[shift]||shift);
-  $("meiFrame").src=url; $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-mei").hidden=false;
-  startAnnounce(shift);
+  $("meiFrame").src=curBlob; $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-mei").hidden=false;
 }
-$("meiLogout").onclick=function(){ $("meiFrame").src="about:blank"; stopAnnounce(); logout(); };
+/* ---- offline cache of the latest pulled copy (IndexedDB) ---- */
+function idb(){return new Promise(function(res,rej){try{var r=indexedDB.open("meinotePortal",1);r.onupgradeneeded=function(){r.result.createObjectStore("content");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}catch(e){rej(e);}});}
+function idbGet(k){return idb().then(function(db){return new Promise(function(res){var t=db.transaction("content").objectStore("content").get(k);t.onsuccess=function(){res(t.result||null);};t.onerror=function(){res(null);};});}).catch(function(){return null;});}
+function idbSet(k,v){return idb().then(function(db){return new Promise(function(res){var t=db.transaction("content","readwrite").objectStore("content").put(v,k);t.onsuccess=function(){res(true);};t.onerror=function(){res(false);};});}).catch(function(){return false;});}
+async function getContent(shift){ var c=await idbGet(shift); if(c&&c.html) return c.html; return decodeEmbedded(shift); }
+async function enterMei(user){
+  var shift=user.schedule||"openers";
+  var html=await getContent(shift);
+  if(!html){ alert("Your schedule isn't included in this file."); return; }
+  openMei(shift,user,html);
+  startAnnounce(shift);
+  checkUpdate(shift,user);                 // pull the latest in the background
+}
+function rawURL(shift){ if(!CFG.rawBase||!CFG.files||!CFG.files[shift])return null; return CFG.rawBase+CFG.files[shift]+(CFG.rawBase.indexOf("?")<0?"?_=":"&_=")+Date.now(); }
+async function checkUpdate(shift,user){
+  var url=rawURL(shift); if(!url) return;
+  try{
+    var r=await fetch(url,{cache:"no-store"}); if(!r.ok) return;
+    var txt=await r.text(); if(txt.indexOf("MEINOTE")<0) return;          // sanity: it is a MeiNote page
+    var h=await sha256hex(txt), c=await idbGet(shift);
+    if(!c || c.hash!==h){
+      await idbSet(shift,{html:txt,hash:h,ts:Date.now()});
+      if(curShift===shift && c) updateToast(shift,user,txt);              // was showing an older copy -> offer reload
+    }
+  }catch(e){}
+}
+function updateToast(shift,user,html){
+  var t=document.createElement("div"); t.className="toast"; t.style.borderLeftColor="#15803d";
+  t.innerHTML='<button class="x" aria-label="Dismiss">&times;</button><b style="color:#15803d">MeiNote updated</b>';
+  t.appendChild(document.createTextNode("A newer version is ready."));
+  var btn=document.createElement("button"); btn.textContent="Reload now";
+  btn.style.cssText="margin-top:8px;background:#15803d;color:#fff;padding:6px 14px;border-radius:9px;font-size:13px;display:block;border:0;font-weight:600;cursor:pointer";
+  btn.onclick=function(){ openMei(shift,user,html); t.remove(); };
+  t.querySelector(".x").onclick=function(){t.remove();};
+  t.appendChild(btn); $("toasts").appendChild(t);
+}
+$("meiLogout").onclick=function(){ $("meiFrame").src="about:blank"; if(curBlob){try{URL.revokeObjectURL(curBlob);}catch(e){} curBlob=null;} stopAnnounce(); logout(); };
 
 function enterAdmin(){
   $("apSendTxt").value=""; $("apSendMsg").textContent="";
-  $("apServer").value=CFG.announceServer||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
+  $("apServer").value=CFG.announceServer||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
   show("screen-adminpanel");
 }
 function logout(){ localStorage.removeItem(LS_SESS); stopAnnounce(); $("liPw").value=""; $("adKey").value=""; tab("login"); show("screen-auth"); }
@@ -297,12 +329,12 @@ $("apSend").onclick=function(){
 
 /* ---------- admin: save / export settings ---------- */
 function applyAdminFields(cb){
-  CFG.announceServer=$("apServer").value.trim(); CFG.allowRegister=$("apReg").checked;
+  CFG.announceServer=$("apServer").value.trim(); CFG.rawBase=$("apRaw").value.trim(); CFG.allowRegister=$("apReg").checked;
   var nk=$("apKey").value.trim();
   (nk?sha256hex("admin|"+nk):Promise.resolve(CFG.adminKeyHash)).then(function(h){ CFG.adminKeyHash=h; cb&&cb(); });
 }
 $("apSave").onclick=function(){ applyAdminFields(function(){
-  jset(LS_CFG,{announceServer:CFG.announceServer,allowRegister:CFG.allowRegister,adminKeyHash:CFG.adminKeyHash});
+  jset(LS_CFG,{announceServer:CFG.announceServer,rawBase:CFG.rawBase,allowRegister:CFG.allowRegister,adminKeyHash:CFG.adminKeyHash});
   var m=$("apMsg"); m.className="msg ok"; m.textContent="Saved on this computer. Export to hand the settings to agents.";
 });};
 $("apExport").onclick=function(){ applyAdminFields(function(){
