@@ -75,7 +75,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 </style>
 </head>
 <body>
-<script id="portal-cfg" type="application/json">{"allowRegister": true, "adminKeyHash": "76fa9fbec9f15cb26c44e068e76309694dc0a931fa140051f18911a954adcf80", "announceServer": "", "rawBase": "https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/", "files": {"openers": "index_openers_offline.html", "midshift": "index_midshift_offline.html", "closers": "index_closers_offline.html", "pink": "index_openers_ilovechrissandra_offline.html"}}</script>
+<script id="portal-cfg" type="application/json">{"allowRegister": true, "adminKeyHash": "76fa9fbec9f15cb26c44e068e76309694dc0a931fa140051f18911a954adcf80", "announceRaw": "https://raw.githubusercontent.com/castelnoleal/meinote/main/announce.json", "announceApi": "https://api.github.com/repos/castelnoleal/meinote/contents/announce.json", "announceBranch": "main", "rawBase": "https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/", "files": {"openers": "index_openers_offline.html", "midshift": "index_midshift_offline.html", "closers": "index_closers_offline.html", "pink": "index_openers_ilovechrissandra_offline.html"}}</script>
 
 <div class="wrap" id="wrap">
 
@@ -129,8 +129,8 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
       <button class="btn" id="apSend">Send announcement now</button>
       <p class="msg" id="apSendMsg"></p>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-      <label for="apServer">Announcement server URL</label><input id="apServer" placeholder="https://your-server/announcements">
-      <div class="hint">The portal polls this for new announcements. Leave blank to turn announcements off.</div>
+      <label for="apToken">GitHub token — one time, to send announcements (stays on this computer, never handed out)</label><input id="apToken" type="password" placeholder="github_pat_… or ghp_…">
+      <div class="hint">A fine-grained token with Contents: Read and write on your meinote repo. Agents never use it; it is not included when you Export.</div>
       <label for="apRaw">MeiNote update source (raw base URL)</label><input id="apRaw" placeholder="https://raw.githubusercontent.com/you/repo/main/offline/">
       <div class="hint">The portal pulls the latest MeiNote from here and caches it. Edits you push there reach everyone. Blank = use the baked-in copy only.</div>
       <label class="chk"><input type="checkbox" id="apReg"> Allow agents to create new accounts</label>
@@ -173,6 +173,10 @@ function djb2(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(
 async function sha(s){ if(window.crypto&&crypto.subtle){try{return "s:"+hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));}catch(e){}} return "j:"+djb2(s); }
 async function sha256hex(s){ return hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))); }
 function randSalt(){ return hex(crypto.getRandomValues(new Uint8Array(12)).buffer); }
+function lsraw(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSetRaw(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}}
+function b64enc(str){var u=new TextEncoder().encode(str),s="";for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
+function b64dec(b){var s=atob((b||"").replace(/\s+/g,"")),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new TextDecoder("utf-8").decode(u);}
 
 /* ---------- screens ---------- */
 var SCREENS=["screen-auth","screen-adminpanel"];
@@ -193,9 +197,9 @@ function toast(text){
   $("toasts").appendChild(t); setTimeout(function(){ if(t.parentNode)t.remove(); }, 60000);
 }
 function poll(){
-  if(!CFG.announceServer) return;
-  fetch(CFG.announceServer,{cache:"no-store"}).then(function(r){return r.json();}).then(function(d){
-    var list=(d&&d.announcements)||[], sn=seenList();
+  if(!CFG.announceRaw) return;
+  fetch(CFG.announceRaw+(CFG.announceRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
+    if(!d) return; var list=d.announcements||[], sn=seenList();
     list.forEach(function(a){
       if(!a||!a.id||!a.message) return;
       var sch=a.schedule||"all";
@@ -209,7 +213,7 @@ function startAnnounce(schedule){
   mySchedule=schedule;
   try{ if(window.Notification&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
-  if(CFG.announceServer){ poll(); pollTimer=setInterval(poll,25000); }
+  if(CFG.announceRaw){ poll(); pollTimer=setInterval(poll,25000); }
 }
 function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} mySchedule=null; }
 
@@ -308,33 +312,49 @@ $("meiLogout").onclick=function(){ $("meiFrame").src="about:blank"; if(curBlob){
 
 function enterAdmin(){
   $("apSendTxt").value=""; $("apSendMsg").textContent="";
-  $("apServer").value=CFG.announceServer||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
+  $("apToken").value=lsraw("meinote.portal.ghtoken")||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
   show("screen-adminpanel");
 }
 function logout(){ localStorage.removeItem(LS_SESS); stopAnnounce(); $("liPw").value=""; $("adKey").value=""; tab("login"); show("screen-auth"); }
 $("apLogout").onclick=logout;
 
-/* ---------- admin: send announcement to the server ---------- */
+/* ---------- admin: send announcement (writes announce.json in your repo via GitHub) ---------- */
+async function sendAnnouncement(msg, sched, out){
+  var token=lsraw("meinote.portal.ghtoken");
+  if(!token){ out.className="msg err"; out.textContent="Paste your GitHub token below first (one time)."; return; }
+  out.className="msg"; out.textContent="Sending…";
+  var auth={Authorization:"Bearer "+token, Accept:"application/vnd.github+json"};
+  try{
+    var sha=null, data={announcements:[]};
+    var g=await fetch(CFG.announceApi+"?ref="+encodeURIComponent(CFG.announceBranch),{headers:auth,cache:"no-store"});
+    if(g.ok){ var j=await g.json(); sha=j.sha; try{ data=JSON.parse(b64dec(j.content)); }catch(e){} }
+    else if(g.status===401||g.status===403){ out.className="msg err"; out.textContent="GitHub rejected the token (HTTP "+g.status+")."; return; }
+    data.announcements=data.announcements||[];
+    data.announcements.push({id:"a"+Date.now(), message:msg, schedule:sched, time:new Date().toISOString()});
+    if(data.announcements.length>50) data.announcements=data.announcements.slice(-50);
+    var body={message:"MeiNote announcement", content:b64enc(JSON.stringify(data)), branch:CFG.announceBranch};
+    if(sha) body.sha=sha;
+    var put=await fetch(CFG.announceApi,{method:"PUT",headers:auth,body:JSON.stringify(body)});
+    if(put.ok){ out.className="msg ok"; out.textContent="Sent to "+(sched==="all"?"everyone":sched)+" — reaches agents within a few minutes."; return true; }
+    out.className="msg err"; out.textContent="GitHub refused the update (HTTP "+put.status+").";
+  }catch(e){ out.className="msg err"; out.textContent="Couldn't reach GitHub (api.github.com may be blocked here)."; }
+}
 $("apSend").onclick=function(){
-  var msg=$("apSendTxt").value.trim(), sched=$("apSendSched").value, out=$("apSendMsg"); out.className="msg";
+  var msg=$("apSendTxt").value.trim(), sched=$("apSendSched").value, out=$("apSendMsg");
   if(!msg) return;
-  if(!CFG.announceServer){ out.className="msg err"; out.textContent="Set the announcement server URL below first."; return; }
-  var payload={id:"a"+Date.now(), message:msg, schedule:sched, time:new Date().toISOString()};
-  out.textContent="Sending…";
-  fetch(CFG.announceServer,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
-    .then(function(r){ if(r.ok){ out.className="msg ok"; out.textContent="Sent to all "+(sched==="all"?"users":sched+" users")+"."; $("apSendTxt").value=""; }
-      else{ out.className="msg err"; out.textContent="Server refused (HTTP "+r.status+")."; } })
-    .catch(function(){ out.className="msg err"; out.textContent="Couldn't reach the server (offline or blocked)."; });
+  if($("apToken").value.trim()) lsSetRaw("meinote.portal.ghtoken",$("apToken").value.trim());
+  sendAnnouncement(msg,sched,out).then(function(ok){ if(ok) $("apSendTxt").value=""; });
 };
 
 /* ---------- admin: save / export settings ---------- */
 function applyAdminFields(cb){
-  CFG.announceServer=$("apServer").value.trim(); CFG.rawBase=$("apRaw").value.trim(); CFG.allowRegister=$("apReg").checked;
+  CFG.rawBase=$("apRaw").value.trim(); CFG.allowRegister=$("apReg").checked;
+  lsSetRaw("meinote.portal.ghtoken",$("apToken").value.trim());   // token stays local, never in CFG/export
   var nk=$("apKey").value.trim();
   (nk?sha256hex("admin|"+nk):Promise.resolve(CFG.adminKeyHash)).then(function(h){ CFG.adminKeyHash=h; cb&&cb(); });
 }
 $("apSave").onclick=function(){ applyAdminFields(function(){
-  jset(LS_CFG,{announceServer:CFG.announceServer,rawBase:CFG.rawBase,allowRegister:CFG.allowRegister,adminKeyHash:CFG.adminKeyHash});
+  jset(LS_CFG,{rawBase:CFG.rawBase,allowRegister:CFG.allowRegister,adminKeyHash:CFG.adminKeyHash});
   var m=$("apMsg"); m.className="msg ok"; m.textContent="Saved on this computer. Export to hand the settings to agents.";
 });};
 $("apExport").onclick=function(){ applyAdminFields(function(){

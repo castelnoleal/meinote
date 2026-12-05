@@ -11,7 +11,9 @@ mei={k: base64.b64encode((R/v).read_bytes()).decode() for k,v in offline.items()
 cfg={
  "allowRegister":True,
  "adminKeyHash":"76fa9fbec9f15cb26c44e068e76309694dc0a931fa140051f18911a954adcf80",
- "announceServer":"",
+ "announceRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/announce.json",
+ "announceApi":"https://api.github.com/repos/castelnoleal/meinote/contents/announce.json",
+ "announceBranch":"main",
  "rawBase":"https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/",
  "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html","pink":"index_openers_ilovechrissandra_offline.html"}
 }
