@@ -147,8 +147,9 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
     <div class="top"><h1><b>Mei</b>Note · Accounts</h1><p>Who can access, their version, password resets</p></div>
     <div class="body">
       <label class="chk"><input type="checkbox" id="acMode"> Only allow the EIDs listed below (otherwise anyone can sign up)</label>
-      <label style="margin-top:14px">Authorized EIDs</label>
-      <div id="acList"></div>
+      <label style="margin-top:14px">Registered / authorized EIDs <span id="acCount" style="color:var(--muted);font-weight:500"></span></label>
+      <input id="acSearch" placeholder="Search EID…" style="margin-bottom:8px">
+      <div id="acList" style="max-height:38vh;overflow:auto"></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
       <label for="acNewEid">Add an EID</label>
       <input id="acNewEid" placeholder="EID">
@@ -329,7 +330,38 @@ async function enterMei(user){
   openMei(shift,user,html);
   startAnnounce(shift);
   checkUpdate(shift,user);                 // pull the latest in the background
+  reconcile();                             // apply any access/version change the admin made
+  if(reconcileTimer) clearInterval(reconcileTimer);
+  reconcileTimer=setInterval(reconcile, 180000);   // re-check every 3 min while open
 }
+/* keep each agent in step with the admin's access list, automatically */
+var reconcileTimer=null, reconciling=false;
+async function reconcile(){
+  if(reconciling) return; reconciling=true;
+  try{
+    var s=jget(LS_SESS,null); if(!s||!s.eid){ return; }
+    var key=s.eid.toLowerCase(), acc=await loadAccess(); if(!acc){ return; }
+    var users=jget(LS_USERS,{}), u=users[key]; if(!u){ return; }
+    var rec=acc.users[key];
+    if(acc.mode==="allowlist" && !rec){ delete users[key]; jset(LS_USERS,users); logout("Your access was removed by the admin."); return; }
+    if(rec){
+      if((rec.pwepoch||0) > (u.pwepoch||0)){ delete users[key]; jset(LS_USERS,users); $("rgEid").value=u.eid; logout("Your admin reset your password — create a new one."); tab("reg"); return; }
+      if(rec.design && rec.design!==u.design){                      // admin changed this EID's version -> switch live
+        u.design=rec.design; users[key]=u; jset(LS_USERS,users);
+        var ns=shiftOf(u), html=await getContent(ns);
+        if(html){ openMei(ns,u,html); startAnnounce(ns); toastMsg("Your MeiNote version was updated by the admin."); }
+      }
+    }
+  }catch(e){}finally{ reconciling=false; }
+}
+function toastMsg(text){
+  var t=document.createElement("div"); t.className="toast"; t.style.borderLeftColor="#15803d";
+  t.innerHTML='<button class="x" aria-label="Dismiss">&times;</button><b style="color:#15803d">Updated</b>';
+  t.appendChild(document.createTextNode(text)); t.querySelector(".x").onclick=function(){t.remove();};
+  $("toasts").appendChild(t); setTimeout(function(){ if(t.parentNode)t.remove(); },20000);
+}
+document.addEventListener("visibilitychange",function(){ if(!document.hidden && !$("screen-mei").hidden) reconcile(); });
+window.addEventListener("focus",function(){ if(!$("screen-mei").hidden) reconcile(); });
 function rawURL(shift){ if(!CFG.rawBase||!CFG.files||!CFG.files[shift])return null; return CFG.rawBase+CFG.files[shift]+(CFG.rawBase.indexOf("?")<0?"?_=":"&_=")+Date.now(); }
 async function checkUpdate(shift,user){
   var url=rawURL(shift); if(!url) return;
@@ -353,14 +385,21 @@ function updateToast(shift,user,html){
   t.querySelector(".x").onclick=function(){t.remove();};
   t.appendChild(btn); $("toasts").appendChild(t);
 }
-$("meiLogout").onclick=function(){ $("meiFrame").src="about:blank"; if(curBlob){try{URL.revokeObjectURL(curBlob);}catch(e){} curBlob=null;} stopAnnounce(); logout(); };
+$("meiLogout").onclick=function(){ logout(); };
 
 function enterAdmin(){
   $("apSendTxt").value=""; $("apSendMsg").textContent="";
   $("apToken").value=lsraw("meinote.portal.ghtoken")||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
   show("screen-adminpanel");
 }
-function logout(){ localStorage.removeItem(LS_SESS); stopAnnounce(); $("liPw").value=""; $("adKey").value=""; tab("login"); show("screen-auth"); }
+function logout(msg){
+  localStorage.removeItem(LS_SESS); stopAnnounce();
+  if(reconcileTimer){ clearInterval(reconcileTimer); reconcileTimer=null; }
+  try{ $("meiFrame").src="about:blank"; }catch(e){}
+  if(curBlob){ try{URL.revokeObjectURL(curBlob);}catch(e){} curBlob=null; }
+  $("liPw").value=""; $("adKey").value=""; tab("login"); show("screen-auth");
+  if(msg){ var m=$("liMsg"); m.className="msg err"; m.textContent=msg; }
+}
 $("apLogout").onclick=logout;
 
 /* ---------- admin: send announcement (writes announce.json in your repo via GitHub) ---------- */
@@ -424,8 +463,12 @@ async function openAccounts(){
   renderAcc(); show("screen-accounts");
 }
 function renderAcc(){
-  var keys=Object.keys(accWork.users).sort(), box=$("acList");
-  if(!keys.length){ box.innerHTML='<p class="hint">No EIDs yet. Add some below, or leave the allowlist off so anyone can sign up.</p>'; return; }
+  var all=Object.keys(accWork.users).sort(), box=$("acList");
+  var q=($("acSearch").value||"").trim().toLowerCase();
+  var keys=q?all.filter(function(k){ return k.indexOf(q)>=0; }):all;
+  $("acCount").textContent="("+all.length+(all.length===1?" account)":" accounts)");
+  if(!all.length){ box.innerHTML='<p class="hint">No EIDs yet. Add some below, or leave the allowlist off so anyone can sign up.</p>'; return; }
+  if(!keys.length){ box.innerHTML='<p class="hint">No EID matches that search.</p>'; return; }
   box.innerHTML=keys.map(function(k){ var u=accWork.users[k];
     return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">'
       +'<b style="flex:0 0 86px;font-size:13px;overflow:hidden;text-overflow:ellipsis">'+esc(u.eid||k)+'</b>'
@@ -443,6 +486,7 @@ $("acAdd").onclick=function(){
   else accWork.users[k].design=$("acNewDesign").value;
   $("acNewEid").value=""; renderAcc();
 };
+$("acSearch").addEventListener("input",renderAcc);
 $("acMode").onchange=function(){ accWork.mode=$("acMode").checked?"allowlist":"open"; };
 $("acBack").onclick=function(){ enterAdmin(); };
 $("acSave").onclick=async function(){
