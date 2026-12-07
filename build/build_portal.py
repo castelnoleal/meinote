@@ -14,6 +14,8 @@ cfg={
  "announceRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/announce.json",
  "announceApi":"https://api.github.com/repos/castelnoleal/meinote/contents/announce.json",
  "announceBranch":"main",
+ "accessRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/access.json",
+ "accessApi":"https://api.github.com/repos/castelnoleal/meinote/contents/access.json",
  "rawBase":"https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/",
  "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html","pink":"index_openers_ilovechrissandra_offline.html"}
 }

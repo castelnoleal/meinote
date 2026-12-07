@@ -100,7 +100,6 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
           <option value="openers">Openers · 09:00 – 18:30</option>
           <option value="midshift">Midshift · 10:00 – 19:30</option>
           <option value="closers">Closers · 11:30 – 21:00</option>
-          <option value="pink">Midshift 💗 (pink)</option>
         </select>
         <div class="hint">This is set once. It decides which MeiNote opens for you.</div>
         <label for="rgPw">Create a password</label><input id="rgPw" type="password" autocomplete="new-password">
@@ -139,7 +138,26 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
       <button class="btn grn" id="apExport">Export portal to hand out ▾</button>
       <p class="hint">“Save” applies here only. Export bakes these settings into a fresh file to give agents.</p>
       <p class="msg" id="apMsg"></p>
-      <div class="rowbtns"><button class="btn sec" id="apLogout">Log out</button></div>
+      <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apLogout">Log out</button></div>
+    </div>
+  </div>
+
+  <!-- ===== ACCOUNTS & ACCESS ===== -->
+  <div class="card adm" id="screen-accounts" hidden>
+    <div class="top"><h1><b>Mei</b>Note · Accounts</h1><p>Who can access, their version, password resets</p></div>
+    <div class="body">
+      <label class="chk"><input type="checkbox" id="acMode"> Only allow the EIDs listed below (otherwise anyone can sign up)</label>
+      <label style="margin-top:14px">Authorized EIDs</label>
+      <div id="acList"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <label for="acNewEid">Add an EID</label>
+      <input id="acNewEid" placeholder="EID">
+      <label for="acNewDesign">Version for this EID</label>
+      <select id="acNewDesign"></select>
+      <button class="btn sec" id="acAdd">Add to list</button>
+      <div class="rowbtns"><button class="btn grn" id="acSave">Save to GitHub</button><button class="btn sec" id="acBack">← Back</button></div>
+      <p class="msg" id="acMsg"></p>
+      <p class="hint">Reset sends that agent to “create a new password” next time they log in online. Saving needs your GitHub token (Settings).</p>
     </div>
   </div>
 
@@ -179,7 +197,7 @@ function b64enc(str){var u=new TextEncoder().encode(str),s="";for(var i=0;i<u.le
 function b64dec(b){var s=atob((b||"").replace(/\s+/g,"")),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new TextDecoder("utf-8").decode(u);}
 
 /* ---------- screens ---------- */
-var SCREENS=["screen-auth","screen-adminpanel"];
+var SCREENS=["screen-auth","screen-adminpanel","screen-accounts"];
 function show(id){ SCREENS.forEach(function(s){ $(s).hidden=s!==id; }); $("wrap").hidden=false; $("screen-mei").hidden=true; }
 
 /* ---------- announcement notifications ---------- */
@@ -229,25 +247,51 @@ $("tabReg").onclick=function(){tab("reg");};
 $("toAdmin").onclick=function(){ $("paneLogin").hidden=true; $("paneReg").hidden=true; $("paneAdmin").hidden=false; $("adKey").focus(); };
 $("backFromAdmin").onclick=function(){tab("login");};
 
+/* ---------- access control (admin-managed list in the repo) ---------- */
+var DESIGNS={standard:"Standard (by schedule)", pink:"Midshift 💗 (pink)"};   // exclusive designs added here
+var accessCache=null;
+async function loadAccess(){
+  if(!CFG.accessRaw) return null;
+  try{
+    var r=await fetch(CFG.accessRaw+(CFG.accessRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"});
+    if(r.ok){ var j=await r.json(); j.users=j.users||{}; accessCache=j; try{localStorage.setItem("meinote.portal.access",JSON.stringify(j));}catch(e){} return j; }
+    if(r.status===404) return null;                 // no list yet -> open
+    return accessCache || safeLocalAccess();
+  }catch(e){ return accessCache || safeLocalAccess(); }
+}
+function safeLocalAccess(){ try{ return JSON.parse(localStorage.getItem("meinote.portal.access")); }catch(e){ return null; } }
+
 /* ---------- register (EID + schedule + password) ---------- */
 $("btnReg").onclick=async function(){
   var eid=$("rgEid").value.trim(), sched=$("rgSched").value, pw=$("rgPw").value, pw2=$("rgPw2").value, m=$("rgMsg"); m.className="msg";
-  if(!CFG.allowRegister){ m.className="msg err"; m.textContent="New sign-ups are turned off."; return; }
   if(!eid){ m.className="msg err"; m.textContent="Enter your EID."; return; }
   if(!pw){ m.className="msg err"; m.textContent="Enter a password."; return; }
   if(pw!==pw2){ m.className="msg err"; m.textContent="Passwords don't match."; return; }
   var users=jget(LS_USERS,{}), key=eid.toLowerCase();
   if(users[key]){ m.className="msg err"; m.textContent="That EID already has an account here — log in instead."; return; }
-  var salt=randSalt();
-  users[key]={eid:eid, schedule:sched, salt:salt, hash:await sha(salt+"|"+pw)}; jset(LS_USERS,users);
-  jset(LS_SESS,{eid:eid}); enterMei(users[key]);
+  m.className="msg"; m.textContent="Checking…";
+  var acc=await loadAccess(), rec=acc&&acc.users[key];
+  if(acc && acc.mode==="allowlist" && !rec){ m.className="msg err"; m.textContent="Your EID isn't authorized yet. Ask your admin to add it."; return; }
+  if(!acc && !CFG.allowRegister){ m.className="msg err"; m.textContent="New sign-ups are turned off."; return; }
+  var design=(rec&&rec.design)||"standard", pwepoch=(rec&&rec.pwepoch)||0, salt=randSalt();
+  users[key]={eid:eid, schedule:sched, design:design, pwepoch:pwepoch, salt:salt, hash:await sha(salt+"|"+pw)}; jset(LS_USERS,users);
+  jset(LS_SESS,{eid:eid}); m.textContent=""; enterMei(users[key]);
 };
 
 /* ---------- login ---------- */
 $("btnLogin").onclick=async function(){
   var eid=$("liEid").value.trim(), pw=$("liPw").value, m=$("liMsg"); m.className="msg";
-  var u=jget(LS_USERS,{})[eid.toLowerCase()];
+  var key=eid.toLowerCase(), users=jget(LS_USERS,{}), u=users[key];
   if(!u){ m.className="msg err"; m.textContent="No account for that EID on this computer. Create one first."; return; }
+  var acc=await loadAccess();
+  if(acc){
+    var rec=acc.users[key];
+    if(acc.mode==="allowlist" && !rec){ delete users[key]; jset(LS_USERS,users); m.className="msg err"; m.textContent="Your access was removed. Contact your admin."; return; }
+    if(rec){
+      if((rec.pwepoch||0) > (u.pwepoch||0)){ delete users[key]; jset(LS_USERS,users); m.className="msg err"; m.textContent="Your admin reset your password — create a new one."; $("rgEid").value=eid; tab("reg"); return; }
+      if(rec.design && rec.design!==u.design){ u.design=rec.design; users[key]=u; jset(LS_USERS,users); }
+    }
+  }
   if(await sha(u.salt+"|"+pw)!==u.hash){ m.className="msg err"; m.textContent="Wrong password."; return; }
   jset(LS_SESS,{eid:u.eid}); enterMei(u);
 };
@@ -277,8 +321,9 @@ function idb(){return new Promise(function(res,rej){try{var r=indexedDB.open("me
 function idbGet(k){return idb().then(function(db){return new Promise(function(res){var t=db.transaction("content").objectStore("content").get(k);t.onsuccess=function(){res(t.result||null);};t.onerror=function(){res(null);};});}).catch(function(){return null;});}
 function idbSet(k,v){return idb().then(function(db){return new Promise(function(res){var t=db.transaction("content","readwrite").objectStore("content").put(v,k);t.onsuccess=function(){res(true);};t.onerror=function(){res(false);};});}).catch(function(){return false;});}
 async function getContent(shift){ var c=await idbGet(shift); if(c&&c.html) return c.html; return decodeEmbedded(shift); }
+function shiftOf(user){ return (user.design && user.design!=="standard") ? user.design : (user.schedule||"openers"); }
 async function enterMei(user){
-  var shift=user.schedule||"openers";
+  var shift=shiftOf(user);
   var html=await getContent(shift);
   if(!html){ alert("Your schedule isn't included in this file."); return; }
   openMei(shift,user,html);
@@ -365,6 +410,58 @@ $("apExport").onclick=function(){ applyAdminFields(function(){
   a.download="MeiNote_Portal.html"; document.body.appendChild(a); a.click(); a.remove();
   enterAdmin(); var m=$("apMsg"); m.className="msg ok"; m.textContent="Exported. Send MeiNote_Portal.html to your agents.";
 });};
+
+/* ---------- accounts & access (admin) ---------- */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+var accWork=null;
+function designOptions(sel){ return Object.keys(DESIGNS).map(function(k){ return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(DESIGNS[k])+'</option>'; }).join(''); }
+$("apAccounts").onclick=function(){ openAccounts(); };
+async function openAccounts(){
+  $("acMsg").className="msg"; $("acMsg").textContent="Loading…";
+  var acc=await loadAccess();
+  accWork={mode:(acc&&acc.mode)||"open", users:acc&&acc.users?JSON.parse(JSON.stringify(acc.users)):{}};
+  $("acMode").checked=accWork.mode==="allowlist"; $("acNewDesign").innerHTML=designOptions("standard"); $("acMsg").textContent="";
+  renderAcc(); show("screen-accounts");
+}
+function renderAcc(){
+  var keys=Object.keys(accWork.users).sort(), box=$("acList");
+  if(!keys.length){ box.innerHTML='<p class="hint">No EIDs yet. Add some below, or leave the allowlist off so anyone can sign up.</p>'; return; }
+  box.innerHTML=keys.map(function(k){ var u=accWork.users[k];
+    return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">'
+      +'<b style="flex:0 0 86px;font-size:13px;overflow:hidden;text-overflow:ellipsis">'+esc(u.eid||k)+'</b>'
+      +'<select data-eid="'+esc(k)+'" class="acd" style="flex:1;min-width:0;padding:6px">'+designOptions(u.design||"standard")+'</select>'
+      +'<button type="button" data-reset="'+esc(k)+'" class="btn sec" style="padding:5px 8px;font-size:12px">Reset</button>'
+      +'<button type="button" data-rm="'+esc(k)+'" class="btn sec" style="padding:5px 9px;font-size:12px;color:var(--red)">✕</button></div>';
+  }).join('');
+  [].forEach.call(box.querySelectorAll('.acd'),function(s){ s.onchange=function(){ accWork.users[s.dataset.eid].design=s.value; }; });
+  [].forEach.call(box.querySelectorAll('[data-reset]'),function(b){ b.onclick=function(){ var k=b.dataset.reset; accWork.users[k].pwepoch=(accWork.users[k].pwepoch||0)+1; b.textContent="Reset ✓"; b.disabled=true; }; });
+  [].forEach.call(box.querySelectorAll('[data-rm]'),function(b){ b.onclick=function(){ delete accWork.users[b.dataset.rm]; renderAcc(); }; });
+}
+$("acAdd").onclick=function(){
+  var eid=$("acNewEid").value.trim(); if(!eid) return; var k=eid.toLowerCase();
+  if(!accWork.users[k]) accWork.users[k]={eid:eid, design:$("acNewDesign").value, pwepoch:0};
+  else accWork.users[k].design=$("acNewDesign").value;
+  $("acNewEid").value=""; renderAcc();
+};
+$("acMode").onchange=function(){ accWork.mode=$("acMode").checked?"allowlist":"open"; };
+$("acBack").onclick=function(){ enterAdmin(); };
+$("acSave").onclick=async function(){
+  var out=$("acMsg"); out.className="msg"; out.textContent="Saving…";
+  if(await writeAccess(accWork,out)){ accessCache=accWork; try{localStorage.setItem("meinote.portal.access",JSON.stringify(accWork));}catch(e){} out.className="msg ok"; out.textContent="Saved. Agents pick this up within a few minutes."; }
+};
+async function writeAccess(acc,out){
+  var token=lsraw("meinote.portal.ghtoken");
+  if(!token){ out.className="msg err"; out.textContent="Add your GitHub token in Settings first."; return false; }
+  var auth={Authorization:"Bearer "+token, Accept:"application/vnd.github+json"};
+  try{
+    var sha=null, g=await fetch(CFG.accessApi+"?ref="+encodeURIComponent(CFG.announceBranch),{headers:auth,cache:"no-store"});
+    if(g.ok){ var j=await g.json(); sha=j.sha; } else if(g.status===401||g.status===403){ out.className="msg err"; out.textContent="GitHub rejected the token (HTTP "+g.status+")."; return false; }
+    var body={message:"Update access list", content:b64enc(JSON.stringify(acc)), branch:CFG.announceBranch}; if(sha) body.sha=sha;
+    var put=await fetch(CFG.accessApi,{method:"PUT",headers:auth,body:JSON.stringify(body)});
+    if(put.ok) return true;
+    out.className="msg err"; out.textContent="GitHub refused (HTTP "+put.status+") — token needs Contents: write."; return false;
+  }catch(e){ out.className="msg err"; out.textContent="Couldn't reach GitHub (api.github.com)."; return false; }
+}
 
 /* ---------- resume session ---------- */
 (function(){
