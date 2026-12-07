@@ -17,7 +17,9 @@ cfg={
  "accessRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/access.json",
  "accessApi":"https://api.github.com/repos/castelnoleal/meinote/contents/access.json",
  "rawBase":"https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/",
- "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html","pink":"index_openers_ilovechrissandra_offline.html"}
+ "versionsRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/versions.json",
+ "versionsApi":"https://api.github.com/repos/castelnoleal/meinote/contents/versions.json",
+ "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html"}
 }
 out=tpl.replace("__PORTAL_CFG__", json.dumps(cfg)).replace("__PORTAL_MEI__", json.dumps(mei))
 (R/"MeiNote_Portal.html").write_text(out, encoding="utf-8")
