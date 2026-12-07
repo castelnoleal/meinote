@@ -31,6 +31,12 @@ button{cursor:pointer;border:0;border-radius:12px;font-weight:600}
 [hidden]{display:none!important}
 .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .card{background:#fff;border-radius:22px;max-width:420px;width:100%;box-shadow:0 30px 70px rgba(0,0,0,.45);overflow:hidden}
+.card.admwide{max-width:960px}
+.adm-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;align-items:start}
+@media(max-width:760px){.adm-grid{grid-template-columns:1fr;gap:0}}
+.annrow{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.annrow .m{flex:1;min-width:0;font-size:13px;color:var(--ink2);white-space:pre-wrap;word-break:break-word}
+.annrow .mt{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .top{background:linear-gradient(135deg,var(--bluedk),var(--blue2));color:#fff;padding:22px 24px}
 .top h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.14em}
 .top h1 b{color:#93c5fd}
@@ -118,48 +124,61 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
   </div>
 
   <!-- ===== ADMIN PANEL ===== -->
-  <div class="card adm" id="screen-adminpanel" hidden>
+  <div class="card adm admwide" id="screen-adminpanel" hidden>
     <div class="top"><h1><b>Mei</b>Note · Admin</h1><p>Announcements &amp; settings</p></div>
-    <div class="body">
-      <label for="apSendTxt">Send an announcement to all MeiNote users</label>
-      <textarea id="apSendTxt" placeholder="Type the announcement…"></textarea>
-      <label for="apSendSched">Who sees it</label>
-      <select id="apSendSched"><option value="all">Everyone</option><option value="openers">Openers only</option><option value="midshift">Midshift only</option><option value="closers">Closers only</option><option value="pink">Pink only</option></select>
-      <button class="btn" id="apSend">Send announcement now</button>
-      <p class="msg" id="apSendMsg"></p>
-      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-      <label for="apToken">GitHub token — one time, to send announcements (stays on this computer, never handed out)</label><input id="apToken" type="password" placeholder="github_pat_… or ghp_…">
-      <div class="hint">A fine-grained token with Contents: Read and write on your meinote repo. Agents never use it; it is not included when you Export.</div>
-      <label for="apRaw">MeiNote update source (raw base URL)</label><input id="apRaw" placeholder="https://raw.githubusercontent.com/you/repo/main/offline/">
-      <div class="hint">The portal pulls the latest MeiNote from here and caches it. Edits you push there reach everyone. Blank = use the baked-in copy only.</div>
-      <label class="chk"><input type="checkbox" id="apReg"> Allow agents to create new accounts</label>
-      <label for="apKey">Change admin key (optional)</label><input id="apKey" type="password" placeholder="Leave blank to keep current">
-      <button class="btn sec" id="apSave">Save on this computer</button>
-      <button class="btn grn" id="apExport">Export portal to hand out ▾</button>
-      <p class="hint">“Save” applies here only. Export bakes these settings into a fresh file to give agents.</p>
-      <p class="msg" id="apMsg"></p>
-      <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apLogout">Log out</button></div>
-    </div>
+    <div class="body"><div class="adm-grid">
+
+      <div>
+        <label for="apSendTxt">Send an announcement to all MeiNote users</label>
+        <textarea id="apSendTxt" placeholder="Type the announcement…"></textarea>
+        <div class="adm-grid">
+          <div><label for="apSendSched">Who sees it</label>
+            <select id="apSendSched"><option value="all">Everyone</option><option value="openers">Openers only</option><option value="midshift">Midshift only</option><option value="closers">Closers only</option><option value="pink">Pink only</option></select></div>
+          <div><label for="apSendDur">Show for</label>
+            <select id="apSendDur"><option value="20">20 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="1800">30 minutes</option><option value="0">Until I remove it</option></select></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="apSendClose" checked> Agents can close it</label>
+        <button class="btn" id="apSend">Send announcement now</button>
+        <p class="msg" id="apSendMsg"></p>
+        <label style="margin-top:12px">Current announcements <span id="apAnnCount" style="color:var(--muted);font-weight:500"></span></label>
+        <div id="apAnnList" style="max-height:30vh;overflow:auto"></div>
+      </div>
+
+      <div>
+        <label for="apToken">GitHub token — one time, to send/save (stays on this computer, never handed out)</label><input id="apToken" type="password" placeholder="github_pat_… or ghp_…">
+        <div class="hint">A fine-grained token with Contents: Read and write on your meinote repo.</div>
+        <label for="apRaw">MeiNote update source (raw base URL)</label><input id="apRaw" placeholder="https://raw.githubusercontent.com/you/repo/main/offline/">
+        <label class="chk"><input type="checkbox" id="apReg"> Allow agents to create new accounts</label>
+        <label for="apKey">Change admin key (optional)</label><input id="apKey" type="password" placeholder="Leave blank to keep current">
+        <div class="rowbtns"><button class="btn sec" id="apSave">Save on this computer</button><button class="btn grn" id="apExport">Export portal ▾</button></div>
+        <p class="msg" id="apMsg"></p>
+        <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apLogout">Log out</button></div>
+      </div>
+
+    </div></div>
   </div>
 
   <!-- ===== ACCOUNTS & ACCESS ===== -->
-  <div class="card adm" id="screen-accounts" hidden>
+  <div class="card adm admwide" id="screen-accounts" hidden>
     <div class="top"><h1><b>Mei</b>Note · Accounts</h1><p>Who can access, their version, password resets</p></div>
-    <div class="body">
-      <label class="chk"><input type="checkbox" id="acMode"> Only allow the EIDs listed below (otherwise anyone can sign up)</label>
-      <label style="margin-top:14px">Registered / authorized EIDs <span id="acCount" style="color:var(--muted);font-weight:500"></span></label>
-      <input id="acSearch" placeholder="Search EID…" style="margin-bottom:8px">
-      <div id="acList" style="max-height:38vh;overflow:auto"></div>
-      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
-      <label for="acNewEid">Add an EID</label>
-      <input id="acNewEid" placeholder="EID">
-      <label for="acNewDesign">Version for this EID</label>
-      <select id="acNewDesign"></select>
-      <button class="btn sec" id="acAdd">Add to list</button>
-      <div class="rowbtns"><button class="btn grn" id="acSave">Save to GitHub</button><button class="btn sec" id="acBack">← Back</button></div>
-      <p class="msg" id="acMsg"></p>
-      <p class="hint">Reset sends that agent to “create a new password” next time they log in online. Saving needs your GitHub token (Settings).</p>
-    </div>
+    <div class="body"><div class="adm-grid">
+      <div>
+        <label>Registered / authorized EIDs <span id="acCount" style="color:var(--muted);font-weight:500"></span></label>
+        <input id="acSearch" placeholder="Search EID…" style="margin-bottom:8px">
+        <div id="acList" style="max-height:52vh;overflow:auto"></div>
+      </div>
+      <div>
+        <label class="chk"><input type="checkbox" id="acMode"> Only allow the EIDs listed (otherwise anyone can sign up)</label>
+        <label for="acNewEid" style="margin-top:12px">Add an EID</label>
+        <input id="acNewEid" placeholder="EID">
+        <label for="acNewDesign">Version for this EID</label>
+        <select id="acNewDesign"></select>
+        <button class="btn sec" id="acAdd">Add to list</button>
+        <div class="rowbtns"><button class="btn grn" id="acSave">Save</button><button class="btn sec" id="acBack">← Back</button></div>
+        <p class="msg" id="acMsg"></p>
+        <p class="hint">Reset sends that agent to “create a new password” next login. Changes reach agents on their own within seconds.</p>
+      </div>
+    </div></div>
   </div>
 
 </div>
@@ -202,39 +221,44 @@ var SCREENS=["screen-auth","screen-adminpanel","screen-accounts"];
 function show(id){ SCREENS.forEach(function(s){ $(s).hidden=s!==id; }); $("wrap").hidden=false; $("screen-mei").hidden=true; }
 
 /* ---------- announcement notifications ---------- */
-var pollTimer=null, mySchedule=null;
-function seenList(){ return jget(LS_SEEN,[]); }
-function markSeen(id){ var s=seenList(); if(s.indexOf(id)<0){ s.push(id); if(s.length>300)s=s.slice(-300); jset(LS_SEEN,s);} }
+var pollTimer=null, mySchedule=null, annToasts={};
 function ping(){ try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.35,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.5);o.start();o.stop(a.currentTime+.52);}catch(e){} }
-function toast(text){
-  ping();
-  try{ if(window.Notification&&Notification.permission==="granted") new Notification("MeiNote announcement",{body:text}); }catch(e){}
+function annDismissed(){ try{return JSON.parse(localStorage.getItem("meinote.portal.anndismiss"))||{};}catch(e){return {};} }
+function markDismissed(id){ var d=annDismissed(); d[id]=1; try{localStorage.setItem("meinote.portal.anndismiss",JSON.stringify(d));}catch(e){} }
+function removeAnn(id){ var r=annToasts[id]; if(r){ if(r.timer)clearTimeout(r.timer); if(r.el&&r.el.parentNode)r.el.remove(); delete annToasts[id]; } }
+function showAnn(a){
+  ping(); try{ if(window.Notification&&Notification.permission==="granted") new Notification("MeiNote announcement",{body:a.message}); }catch(e){}
   var t=document.createElement("div"); t.className="toast";
-  t.innerHTML='<button class="x" aria-label="Dismiss">&times;</button><b>Announcement</b>';
-  t.appendChild(document.createTextNode(text));
-  t.querySelector(".x").onclick=function(){t.remove();};
-  $("toasts").appendChild(t); setTimeout(function(){ if(t.parentNode)t.remove(); }, 60000);
+  var b=document.createElement("b"); b.textContent="Announcement"; t.appendChild(b);
+  t.appendChild(document.createTextNode(a.message));
+  if(a.closable){ var x=document.createElement("button"); x.className="x"; x.setAttribute("aria-label","Dismiss"); x.innerHTML="&times;"; x.onclick=function(){ markDismissed(a.id); removeAnn(a.id); }; t.appendChild(x); }
+  $("toasts").appendChild(t);
+  var rec={el:t,timer:null};
+  if(a.duration>0){ rec.timer=setTimeout(function(){ removeAnn(a.id); }, Math.max(1000,((a.time||0)+a.duration*1000)-Date.now())); }
+  annToasts[a.id]=rec;
 }
 function poll(){
   if(!CFG.announceRaw) return;
   fetch(CFG.announceRaw+(CFG.announceRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
-    if(!d) return; var list=d.announcements||[], sn=seenList();
-    list.forEach(function(a){
+    if(!d) return;
+    var now=Date.now(), dismissed=annDismissed(), active={};
+    (d.announcements||[]).forEach(function(a){
       if(!a||!a.id||!a.message) return;
-      var sch=a.schedule||"all";
-      if(sch!=="all"&&sch!==mySchedule) return;
-      if(sn.indexOf(String(a.id))>=0) return;
-      markSeen(String(a.id)); toast(a.message);
+      var sch=a.schedule||"all"; if(sch!=="all"&&sch!==mySchedule) return;
+      if(a.duration>0 && (now-(a.time||0))>a.duration*1000) return;      // expired
+      if(a.closable && dismissed[a.id]) return;                          // dismissed by this agent
+      active[a.id]=1; if(!annToasts[a.id]) showAnn(a);
     });
+    Object.keys(annToasts).forEach(function(id){ if(!active[id]) removeAnn(id); });   // admin removed / expired
   }).catch(function(){});
 }
 function startAnnounce(schedule){
   mySchedule=schedule;
   try{ if(window.Notification&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
-  if(CFG.announceRaw){ poll(); pollTimer=setInterval(poll,25000); }
+  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); }, 10000);   // near-immediate announcements + version/access sync
 }
-function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} mySchedule=null; }
+function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
 
 /* ---------- auth tabs ---------- */
 function tab(which){
@@ -328,14 +352,12 @@ async function enterMei(user){
   var html=await getContent(shift);
   if(!html){ alert("Your schedule isn't included in this file."); return; }
   openMei(shift,user,html);
-  startAnnounce(shift);
-  checkUpdate(shift,user);                 // pull the latest in the background
-  reconcile();                             // apply any access/version change the admin made
-  if(reconcileTimer) clearInterval(reconcileTimer);
-  reconcileTimer=setInterval(reconcile, 180000);   // re-check every 3 min while open
+  startAnnounce(shift);                     // also ticks reconcile() every 10s
+  checkUpdate(shift,user);                  // pull the latest MeiNote in the background
+  reconcile();                              // apply any access/version change right away
 }
 /* keep each agent in step with the admin's access list, automatically */
-var reconcileTimer=null, reconciling=false;
+var reconciling=false;
 async function reconcile(){
   if(reconciling) return; reconciling=true;
   try{
@@ -360,8 +382,9 @@ function toastMsg(text){
   t.appendChild(document.createTextNode(text)); t.querySelector(".x").onclick=function(){t.remove();};
   $("toasts").appendChild(t); setTimeout(function(){ if(t.parentNode)t.remove(); },20000);
 }
-document.addEventListener("visibilitychange",function(){ if(!document.hidden && !$("screen-mei").hidden) reconcile(); });
-window.addEventListener("focus",function(){ if(!$("screen-mei").hidden) reconcile(); });
+function liveTick(){ if(!$("screen-mei").hidden){ poll(); reconcile(); } }
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) liveTick(); });
+window.addEventListener("focus",liveTick);
 function rawURL(shift){ if(!CFG.rawBase||!CFG.files||!CFG.files[shift])return null; return CFG.rawBase+CFG.files[shift]+(CFG.rawBase.indexOf("?")<0?"?_=":"&_=")+Date.now(); }
 async function checkUpdate(shift,user){
   var url=rawURL(shift); if(!url) return;
@@ -390,11 +413,10 @@ $("meiLogout").onclick=function(){ logout(); };
 function enterAdmin(){
   $("apSendTxt").value=""; $("apSendMsg").textContent="";
   $("apToken").value=lsraw("meinote.portal.ghtoken")||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apMsg").textContent="";
-  show("screen-adminpanel");
+  show("screen-adminpanel"); loadAnnList();
 }
 function logout(msg){
   localStorage.removeItem(LS_SESS); stopAnnounce();
-  if(reconcileTimer){ clearInterval(reconcileTimer); reconcileTimer=null; }
   try{ $("meiFrame").src="about:blank"; }catch(e){}
   if(curBlob){ try{URL.revokeObjectURL(curBlob);}catch(e){} curBlob=null; }
   $("liPw").value=""; $("adKey").value=""; tab("login"); show("screen-auth");
@@ -402,33 +424,60 @@ function logout(msg){
 }
 $("apLogout").onclick=logout;
 
-/* ---------- admin: send announcement (writes announce.json in your repo via GitHub) ---------- */
-async function sendAnnouncement(msg, sched, out){
-  var token=lsraw("meinote.portal.ghtoken");
-  if(!token){ out.className="msg err"; out.textContent="Paste your GitHub token below first (one time)."; return; }
-  out.className="msg"; out.textContent="Sending…";
-  var auth={Authorization:"Bearer "+token, Accept:"application/vnd.github+json"};
-  try{
-    var sha=null, data={announcements:[]};
-    var g=await fetch(CFG.announceApi+"?ref="+encodeURIComponent(CFG.announceBranch),{headers:auth,cache:"no-store"});
-    if(g.ok){ var j=await g.json(); sha=j.sha; try{ data=JSON.parse(b64dec(j.content)); }catch(e){} }
-    else if(g.status===401||g.status===403){ out.className="msg err"; out.textContent="GitHub rejected the token (HTTP "+g.status+")."; return; }
-    data.announcements=data.announcements||[];
-    data.announcements.push({id:"a"+Date.now(), message:msg, schedule:sched, time:new Date().toISOString()});
-    if(data.announcements.length>50) data.announcements=data.announcements.slice(-50);
-    var body={message:"MeiNote announcement", content:b64enc(JSON.stringify(data)), branch:CFG.announceBranch};
-    if(sha) body.sha=sha;
-    var put=await fetch(CFG.announceApi,{method:"PUT",headers:auth,body:JSON.stringify(body)});
-    if(put.ok){ out.className="msg ok"; out.textContent="Sent to "+(sched==="all"?"everyone":sched)+" — reaches agents within a few minutes."; return true; }
-    out.className="msg err"; out.textContent="GitHub refused the update (HTTP "+put.status+").";
-  }catch(e){ out.className="msg err"; out.textContent="Couldn't reach GitHub (api.github.com may be blocked here)."; }
+/* ---------- admin: announcements (announce.json in your repo via GitHub) ---------- */
+function ghAuth(){ var t=lsraw("meinote.portal.ghtoken"); return t?{Authorization:"Bearer "+t, Accept:"application/vnd.github+json"}:null; }
+async function getAnnouncements(auth){
+  var g=await fetch(CFG.announceApi+"?ref="+encodeURIComponent(CFG.announceBranch),{headers:auth,cache:"no-store"});
+  if(g.ok){ var j=await g.json(); var data={announcements:[]}; try{data=JSON.parse(b64dec(j.content));}catch(e){} return {sha:j.sha, list:data.announcements||[]}; }
+  if(g.status===404) return {sha:null, list:[]};
+  return {error:g.status};
 }
-$("apSend").onclick=function(){
-  var msg=$("apSendTxt").value.trim(), sched=$("apSendSched").value, out=$("apSendMsg");
+function putAnnouncements(auth, sha, list){
+  var body={message:"MeiNote announcements", content:b64enc(JSON.stringify({announcements:list})), branch:CFG.announceBranch}; if(sha) body.sha=sha;
+  return fetch(CFG.announceApi,{method:"PUT",headers:auth,body:JSON.stringify(body)});
+}
+$("apSend").onclick=async function(){
+  var msg=$("apSendTxt").value.trim(), sched=$("apSendSched").value, dur=parseInt($("apSendDur").value,10)||0, closable=$("apSendClose").checked, out=$("apSendMsg");
   if(!msg) return;
   if($("apToken").value.trim()) lsSetRaw("meinote.portal.ghtoken",$("apToken").value.trim());
-  sendAnnouncement(msg,sched,out).then(function(ok){ if(ok) $("apSendTxt").value=""; });
+  var auth=ghAuth(); if(!auth){ out.className="msg err"; out.textContent="Paste your GitHub token first (right side)."; return; }
+  out.className="msg"; out.textContent="Sending…";
+  try{
+    var cur=await getAnnouncements(auth);
+    if(cur.error){ out.className="msg err"; out.textContent=(cur.error===401||cur.error===403)?"GitHub rejected the token (HTTP "+cur.error+").":"GitHub error "+cur.error+"."; return; }
+    cur.list.push({id:"a"+Date.now(), message:msg, schedule:sched, duration:dur, closable:closable, time:Date.now()});
+    if(cur.list.length>60) cur.list=cur.list.slice(-60);
+    var put=await putAnnouncements(auth, cur.sha, cur.list);
+    if(put.ok){ out.className="msg ok"; out.textContent="Sent to "+(sched==="all"?"everyone":sched)+" — shows up within ~10 seconds."; $("apSendTxt").value=""; renderAnnList(cur.list); }
+    else{ out.className="msg err"; out.textContent="GitHub refused (HTTP "+put.status+") — token needs Contents: write."; }
+  }catch(e){ out.className="msg err"; out.textContent="Couldn't reach GitHub (api.github.com)."; }
 };
+async function loadAnnList(){
+  var box=$("apAnnList"); if(!box) return; box.innerHTML='<p class="hint">Loading…</p>';
+  try{ var r=await fetch(CFG.announceRaw+"?_="+Date.now(),{cache:"no-store"}); renderAnnList(r.ok?((await r.json()).announcements||[]):[]); }
+  catch(e){ box.innerHTML='<p class="hint">Couldn’t load the list.</p>'; }
+}
+function annDurText(a){ if(!a.duration) return "until removed"; return a.duration>=60?(Math.round(a.duration/60)+" min"):(a.duration+"s"); }
+function renderAnnList(list){
+  var box=$("apAnnList"); $("apAnnCount").textContent="("+list.length+")";
+  if(!list.length){ box.innerHTML='<p class="hint">None right now.</p>'; return; }
+  box.innerHTML=list.slice().reverse().map(function(a){
+    return '<div class="annrow"><div class="m">'+esc(a.message)+'<span class="mt">'+esc((a.schedule==="all"||!a.schedule)?"everyone":a.schedule)+' · '+annDurText(a)+' · '+(a.closable?"closable":"forced")+'</span></div>'
+      +'<button type="button" data-del="'+esc(a.id)+'" class="btn sec" style="padding:5px 9px;font-size:12px;color:var(--red);flex:0 0 auto">Remove</button></div>';
+  }).join('');
+  [].forEach.call(box.querySelectorAll('[data-del]'),function(b){ b.onclick=function(){ deleteAnnouncement(b.dataset.del); }; });
+}
+async function deleteAnnouncement(id){
+  var out=$("apSendMsg"), auth=ghAuth(); if(!auth){ out.className="msg err"; out.textContent="Paste your GitHub token first."; return; }
+  out.className="msg"; out.textContent="Removing…";
+  try{
+    var cur=await getAnnouncements(auth); if(cur.error){ out.className="msg err"; out.textContent="GitHub error "+cur.error+"."; return; }
+    cur.list=cur.list.filter(function(a){ return a.id!==id; });
+    var put=await putAnnouncements(auth, cur.sha, cur.list);
+    if(put.ok){ out.className="msg ok"; out.textContent="Removed."; renderAnnList(cur.list); }
+    else{ out.className="msg err"; out.textContent="GitHub refused (HTTP "+put.status+")."; }
+  }catch(e){ out.className="msg err"; out.textContent="Couldn't reach GitHub."; }
+}
 
 /* ---------- admin: save / export settings ---------- */
 function applyAdminFields(cb){
