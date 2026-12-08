@@ -685,7 +685,7 @@ function designOptions(sel){ return Object.keys(DESIGNS).map(function(k){ return
 async function loadDirectory(){
   var out={}; await loadChatToken(); var auth=chatAuth(); if(!auth||!CFG.chatApi) return out;
   try{
-    var r=await fetch(CFG.chatApi+"accounts?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"});
+    var r=await tfetch(CFG.chatApi+"accounts?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"},10000);
     if(!r.ok) return out;
     var files=await r.json();
     for(var i=0;i<files.length;i++){ var f=files[i]; if(!/\.json$/.test(f.name)) continue; var d=await chatRawJson("accounts/"+f.name);
@@ -792,44 +792,42 @@ async function loadChatToken(){
   if(CHAT.token) return CHAT.token;
   var local=chatTokenLocal(); if(local){ CHAT.token=local; return local; }
   if(!CFG.chatRaw) return null;
-  try{ var r=await fetch(CFG.chatRaw+"key.json?_="+Date.now(),{cache:"no-store"}); if(r.ok){ var j=await r.json(); if(j&&j.k){ var tok=chatDeobf(j.k); if(tok){ CHAT.token=tok; lsSetRaw("meinote.portal.chattoken",tok); return tok; } } } }catch(e){}
+  try{ var r=await tfetch(CFG.chatRaw+"key.json?_="+Date.now(),{cache:"no-store"},8000); if(r.ok){ var j=await r.json(); if(j&&j.k){ var tok=chatDeobf(j.k); if(tok){ CHAT.token=tok; lsSetRaw("meinote.portal.chattoken",tok); return tok; } } } }catch(e){}
   return null;
 }
 function chatAuth(){ return CHAT.token?{Authorization:"Bearer "+CHAT.token, Accept:"application/vnd.github+json"}:null; }
-async function chatRawJson(path){ try{ var r=await fetch(CFG.chatRaw+path+(CFG.chatRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"}); if(r.ok) return await r.json(); }catch(e){} return null; }
+function tfetch(url,opts,ms){ opts=opts||{}; var ac=(typeof AbortController!=="undefined")?new AbortController():null; if(ac)opts.signal=ac.signal; var to=ac?setTimeout(function(){ try{ac.abort();}catch(e){} },ms||8000):null;
+  return fetch(url,opts).then(function(r){ if(to)clearTimeout(to); return r; },function(e){ if(to)clearTimeout(to); throw e; }); }
+async function chatRawJson(path){ try{ var r=await tfetch(CFG.chatRaw+path+(CFG.chatRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"},8000); if(r.ok) return await r.json(); }catch(e){} return null; }
 async function chatApiGet(path){ var auth=chatAuth(); if(!auth) return {error:"noauth"};
-  try{ var g=await fetch(CFG.chatApi+path+"?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"});
+  try{ var g=await tfetch(CFG.chatApi+path+"?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"},8000);
     if(g.ok){ var j=await g.json(); var obj=null; try{obj=JSON.parse(b64dec(j.content));}catch(e){} return {sha:j.sha, json:obj}; }
     if(g.status===404) return {sha:null, json:null}; return {error:g.status}; }catch(e){ return {error:"net"}; } }
 function chatApiPut(path,obj,sha,msg){ var body={message:msg||"chat", content:b64enc(JSON.stringify(obj)), branch:(CFG.chatBranch||"main")}; if(sha) body.sha=sha;
-  return fetch(CFG.chatApi+path,{method:"PUT",headers:chatAuth(),body:JSON.stringify(body)}); }
+  return tfetch(CFG.chatApi+path,{method:"PUT",headers:chatAuth(),body:JSON.stringify(body)},12000); }
 async function chatPutRetry(path,mutate,msg){
-  for(var i=0;i<5;i++){
+  for(var i=0;i<4;i++){
     var cur=await chatApiGet(path); if(cur.error) return false;
     var obj=cur.json||{}; mutate(obj);
-    var put=await chatApiPut(path,obj,cur.sha,msg);
+    var put; try{ put=await chatApiPut(path,obj,cur.sha,msg); }catch(e){ return false; }
     if(put.ok) return true;
     if(put.status!==409 && put.status!==422) return false;
     await new Promise(function(r){ setTimeout(r,250+Math.random()*450); });
   }
   return false;
 }
-async function bumpInbox(eid,th,other,ts){ var ip="u/"+(await chatHash("inbox:"+eid.toLowerCase()))+".json";
-  await chatPutRetry(ip,function(o){ o.threads=o.threads||{}; o.threads[th]={with:other, ts:ts}; o.updated=ts; },"inbox"); }
-async function chatSend(toEid,text){
-  text=(text||"").trim(); if(!text) return {ok:false,err:"Type a message."};
-  var from=CHAT.eid; if(!from) return {ok:false,err:"Not signed in."};
-  var to=String(toEid||"").trim(); if(!to) return {ok:false,err:"Enter an EID."};
-  if(to.toLowerCase()===from.toLowerCase()) return {ok:false,err:"That's your own EID."};
+function bumpInbox(eid,th,other,ts){ return chatHash("inbox:"+eid.toLowerCase()).then(function(h){
+  return chatPutRetry("u/"+h+".json",function(o){ o.threads=o.threads||{}; o.threads[th]={with:other, ts:ts}; o.updated=ts; },"inbox"); }); }
+async function chatWrite(to,msg){                                            // the actual GitHub writes (runs in the background)
   var tok=await loadChatToken(); if(!tok) return {ok:false,err:"Messaging isn't set up yet — ask your admin."};
-  var pair=pairKey(from,to), th=await chatHash(pair), parts=pair.split("__");
-  var msg={id:"m"+Date.now()+Math.random().toString(16).slice(2,6), from:from, to:to, text:text, ts:Date.now()};
-  var okT=await chatPutRetry("t/"+th+".json",function(o){ o.a=o.a||parts[0]; o.b=o.b||parts[1]; o.messages=o.messages||[]; if(!o.messages.some(function(m){return m.id===msg.id;})) o.messages.push(msg); if(o.messages.length>500) o.messages=o.messages.slice(-500); },"msg");
-  if(!okT) return {ok:false,err:"Couldn't send just now — try again."};
-  await Promise.all([ bumpInbox(from,th,to,msg.ts), bumpInbox(to,th,from,msg.ts) ]);
-  return {ok:true, msg:msg, th:th, "with":to};
+  var pair=pairKey(CHAT.eid,to), th=await chatHash(pair), parts=pair.split("__");
+  var clean={id:msg.id,from:msg.from,to:msg.to,text:msg.text,ts:msg.ts};
+  var okT=await chatPutRetry("t/"+th+".json",function(o){ o.a=o.a||parts[0]; o.b=o.b||parts[1]; o.messages=o.messages||[]; if(!o.messages.some(function(m){return m.id===clean.id;})) o.messages.push(clean); if(o.messages.length>500) o.messages=o.messages.slice(-500); },"msg");
+  if(!okT) return {ok:false,err:"Couldn’t send — tap to retry."};
+  bumpInbox(CHAT.eid,th,to,msg.ts); bumpInbox(to,th,CHAT.eid,msg.ts);        // not awaited: the message is already saved, so the send returns now
+  return {ok:true, th:th};
 }
-var chatPolling=false;
+var chatPolling=false, chatLocal={}, chatThreadCache={};
 async function pollChat(){
   if(!CHAT.eid || !CFG.chatRaw || chatPolling) return;
   chatPolling=true;
@@ -846,7 +844,7 @@ async function pollChat(){
       }
     });
     chatPrimed=true;                                                         // prime after the FIRST poll even if the inbox was empty
-    if(!$("chatPanel").hidden){ renderConvos(); if(chatOpenThread) renderThread(true); }
+    if(!$("chatPanel").hidden){ renderConvos(); if(chatOpenThread) await fetchThread(true); }
     signalChat();                                                            // update the MeiNote chat bubble's unread badge
   }catch(e){}finally{ chatPolling=false; }
 }
@@ -873,25 +871,49 @@ async function startThread(otherEid){
   if(otherEid.toLowerCase()===CHAT.eid.toLowerCase()){ $("chatMsg").textContent="That's your own EID."; $("chatThreadWrap").hidden=false; return; }
   chatOpenWith=otherEid; chatOpenThread=await chatHash(pairKey(CHAT.eid,otherEid));
   $("chatWith").textContent="Chat with "+otherEid; $("chatMsg").textContent=""; $("chatThreadWrap").hidden=false;
-  renderConvos(); await renderThread(true); $("chatInput").focus();
+  renderConvos(); renderThreadNow(); $("chatInput").focus(); fetchThread(true);     // show instantly from cache, refresh in background
 }
-async function renderThread(markRead){
+function renderThreadNow(){
   if(!chatOpenThread) return;
-  var data=await chatRawJson("t/"+chatOpenThread+".json"); var msgs=(data&&data.messages)||[];
+  var server=chatThreadCache[chatOpenThread]||[], ids={}; server.forEach(function(m){ ids[m.id]=1; });
+  var local=(chatLocal[chatOpenThread]||[]).filter(function(m){ return !ids[m.id]; });   // drop any the server now has
+  chatLocal[chatOpenThread]=local;
+  var msgs=server.concat(local).slice().sort(function(a,b){ return (a.ts||0)-(b.ts||0); });
   $("chatMsgs").innerHTML=msgs.map(function(m){ var mine=(String(m.from).toLowerCase()===CHAT.eid.toLowerCase());
-    return '<div class="bub '+(mine?'me':'them')+'"><span>'+esc(m.text)+'</span><i>'+fmtTime(m.ts)+'</i></div>'; }).join('');
+    var tag=m._failed?" · failed — tap to retry":(m._pending?" · sending…":"");
+    return '<div class="bub '+(mine?'me':'them')+'"'+(m._failed?' data-retry="'+esc(m.id)+'" style="cursor:pointer"':'')+'><span>'+esc(m.text)+'</span><i>'+fmtTime(m.ts)+esc(tag)+'</i></div>'; }).join('');
   var box=$("chatMsgs"); box.scrollTop=box.scrollHeight;
-  if(markRead && msgs.length){ var top=0; msgs.forEach(function(m){ if(m.ts>top)top=m.ts; }); chatSeenRead[chatOpenThread]=top; chatToasted[chatOpenThread]=top; saveChatSeen(); renderConvos(); }
+  [].forEach.call(box.querySelectorAll('[data-retry]'),function(el){ el.onclick=function(){ retrySend(el.getAttribute("data-retry")); }; });
+}
+async function fetchThread(markRead){
+  if(!chatOpenThread) return; var th=chatOpenThread;
+  var data=await chatRawJson("t/"+th+".json");
+  if(chatOpenThread!==th) return;                                                // switched away mid-fetch
+  chatThreadCache[th]=(data&&data.messages)||[]; renderThreadNow();
+  if(markRead){ var top=0; (chatThreadCache[th]||[]).forEach(function(m){ if(m.ts>top)top=m.ts; }); if(top){ chatSeenRead[th]=Math.max(chatSeenRead[th]||0,top); chatToasted[th]=Math.max(chatToasted[th]||0,top); saveChatSeen(); renderConvos(); } }
+}
+function retrySend(id){ var arr=chatLocal[chatOpenThread]||[]; var m=arr.filter(function(x){return x.id===id;})[0]; if(!m)return;
+  m._failed=false; m._pending=true; renderThreadNow();
+  chatWrite(m.to||chatOpenWith,m).then(function(res){ m._pending=false; if(!res.ok)m._failed=true; renderThreadNow(); });
 }
 async function chatSendUI(){
-  var to=chatOpenWith||$("chatNewEid").value.trim(), out=$("chatMsg"); out.textContent="";
-  var res=await chatSend(to,$("chatInput").value);
-  if(!res.ok){ out.textContent=res.err; return; }
+  var to=(chatOpenWith||$("chatNewEid").value||"").trim(), out=$("chatMsg"); out.textContent="";
+  var text=($("chatInput").value||"").trim(); if(!text) return;
+  if(!CHAT.eid) return;
+  if(!to){ out.textContent="Enter an EID."; return; }
+  if(to.toLowerCase()===CHAT.eid.toLowerCase()){ out.textContent="That's your own EID."; return; }
   $("chatInput").value="";
-  chatSeenRead[res.th]=res.msg.ts; chatToasted[res.th]=res.msg.ts; saveChatSeen();
-  chatInbox[res.th]={ "with":to, ts:res.msg.ts };
-  if(chatOpenThread!==res.th){ chatOpenWith=to; chatOpenThread=res.th; $("chatWith").textContent="Chat with "+to; $("chatThreadWrap").hidden=false; }
-  await renderThread(true); renderConvos();
+  var th=await chatHash(pairKey(CHAT.eid,to));
+  if(chatOpenThread!==th){ chatOpenWith=to; chatOpenThread=th; $("chatWith").textContent="Chat with "+to; $("chatThreadWrap").hidden=false; }
+  var msg={id:"m"+Date.now()+Math.random().toString(16).slice(2,6), from:CHAT.eid, to:to, text:text, ts:Date.now(), _pending:true};
+  chatLocal[th]=(chatLocal[th]||[]); chatLocal[th].push(msg);                      // show it immediately
+  chatSeenRead[th]=msg.ts; chatToasted[th]=msg.ts; saveChatSeen();
+  chatInbox[th]={ "with":to, ts:msg.ts };
+  renderThreadNow(); renderConvos();
+  var res=await chatWrite(to,msg);                                                 // writes in the background
+  msg._pending=false; if(!res.ok){ msg._failed=true; out.textContent=res.err; }
+  if(chatOpenThread===th) renderThreadNow();
+  fetchThread(false);
 }
 /* admin: read every conversation (silent) */
 async function openChatLog(eidFilter){
@@ -900,7 +922,7 @@ async function openChatLog(eidFilter){
   var box=$("clList"); box.innerHTML='<p class="hint" style="padding:6px">Loading…</p>';
   await loadChatToken(); var auth=chatAuth();
   if(!auth){ box.innerHTML='<p class="hint" style="padding:6px;color:var(--red)">Enter the chat passcode in Settings first.</p>'; return; }
-  var r; try{ r=await fetch(CFG.chatApi+"t?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"}); }
+  var r; try{ r=await tfetch(CFG.chatApi+"t?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"},10000); }
   catch(e){ box.innerHTML='<p class="hint" style="padding:6px">Couldn’t reach the chat server.</p>'; return; }
   if(!r.ok){ box.innerHTML='<p class="hint" style="padding:6px">'+(r.status===404?"No conversations yet.":"Couldn’t load (HTTP "+r.status+").")+'</p>'; return; }
   var files=await r.json(), items=[];
