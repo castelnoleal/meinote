@@ -257,6 +257,18 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
   </div>
 </div>
 
+<!-- ===== NICKNAME ===== -->
+<div id="nickModal" hidden style="position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="chatcard" style="max-width:380px">
+    <div class="chathead"><b>Your nickname</b><button type="button" class="x" id="nickClose" aria-label="Close">&times;</button></div>
+    <div style="padding:16px">
+      <label for="nickInput" style="color:var(--muted)">We’ll greet you with this when you log in</label>
+      <input id="nickInput" placeholder="Nickname">
+      <button class="btn" id="nickSave" style="margin-top:12px">Save</button>
+    </div>
+  </div>
+</div>
+
 <script id="portal-mei" type="application/json">__PORTAL_MEI__</script>
 
 <script>
@@ -287,7 +299,7 @@ var SCREENS=["screen-auth","screen-adminpanel","screen-accounts"];
 function show(id){ SCREENS.forEach(function(s){ $(s).hidden=s!==id; }); $("wrap").hidden=false; $("screen-mei").hidden=true; }
 
 /* ---------- announcement notifications ---------- */
-var pollTimer=null, mySchedule=null, annToasts={};
+var pollTimer=null, chatTimer=null, mySchedule=null, annToasts={};
 function ping(){ try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.35,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.5);o.start();o.stop(a.currentTime+.52);}catch(e){} }
 function annDismissed(){ try{return JSON.parse(localStorage.getItem("meinote.portal.anndismiss"))||{};}catch(e){return {};} }
 function markDismissed(id){ var d=annDismissed(); d[id]=1; try{localStorage.setItem("meinote.portal.anndismiss",JSON.stringify(d));}catch(e){} }
@@ -329,10 +341,11 @@ function poll(){
 function startAnnounce(schedule){
   mySchedule=schedule;
   try{ if(window.Notification&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
-  if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
-  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); pollChat(); }, 4000);   // announcements + version/access sync + messages
+  if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;}
+  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); if(curShift && Date.now()-lastUpdCheck>90000){ lastUpdCheck=Date.now(); checkUpdate(curShift,curUser); } }, 4000);
+  pollChat(); chatTimer=setInterval(pollChat, 2000);   // messages feel near-instant
 }
-function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
+function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
 
 /* ---------- auth tabs ---------- */
 function tab(which){
@@ -393,7 +406,7 @@ $("btnReg").onclick=async function(){
   if(acc && acc.mode==="allowlist" && !rec){ m.className="msg err"; m.textContent="Your EID isn't authorized yet. Ask your admin to add it."; return; }
   if(!acc && !CFG.allowRegister){ m.className="msg err"; m.textContent="New sign-ups are turned off."; return; }
   var design=(rec&&rec.design)||"standard", pwepoch=(rec&&rec.pwepoch)||0, salt=randSalt();
-  users[key]={eid:eid, schedule:sched, design:design, pwepoch:pwepoch, salt:salt, hash:await sha(salt+"|"+pw)}; jset(LS_USERS,users);
+  users[key]={eid:eid, nick:"", schedule:sched, design:design, pwepoch:pwepoch, salt:salt, hash:await sha(salt+"|"+pw)}; jset(LS_USERS,users);
   jset(LS_SESS,{eid:eid}); m.textContent=""; enterMei(users[key]);
 };
 
@@ -404,6 +417,7 @@ $("btnLogin").onclick=async function(){
   if(!u){ m.className="msg err"; m.textContent="No account for that EID on this computer. Create one first."; return; }
   var acc=await loadAccess();
   if(acc){
+    if(acc.revoked && acc.revoked[key]){ delete users[key]; jset(LS_USERS,users); m.className="msg err"; m.textContent="Your access was removed. Contact your admin."; return; }
     var rec=acc.users[key];
     if(acc.mode==="allowlist" && !rec){ delete users[key]; jset(LS_USERS,users); m.className="msg err"; m.textContent="Your access was removed. Contact your admin."; return; }
     if(rec){
@@ -432,9 +446,12 @@ function openMei(shift,user,html){
   if(curBlob){ try{URL.revokeObjectURL(curBlob);}catch(e){} }
   curBlob=URL.createObjectURL(new Blob([html],{type:"text/html"})); curShift=shift; curUser=user;
   $("meiTitle").textContent="MEINOTE "+(SCHED[shift]||shift).split(" ")[0];
-  $("meiWho").textContent=user.eid+" · "+(SCHED[shift]||shift);
-  $("meiFrame").src=curBlob; $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-mei").hidden=false;
+  $("meiWho").innerHTML=esc(user.eid)+" · "+(user.nick?esc(user.nick)+" · ":"")+esc(SCHED[shift]||shift)+' <span style="opacity:.6">✎</span>';
+  $("meiWho").style.cursor="pointer"; $("meiWho").title="Set your nickname";
+  var fr=$("meiFrame"); fr.onload=function(){ signalChat(); }; fr.src=curBlob;
+  $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-mei").hidden=false;
 }
+$("meiWho").onclick=function(){ if(!curUser)return; $("nickInput").value=curUser.nick||""; $("nickModal").hidden=false; $("nickInput").focus(); };
 /* ---- offline cache of the latest pulled copy (IndexedDB) ---- */
 function idb(){return new Promise(function(res,rej){try{var r=indexedDB.open("meinotePortal",1);r.onupgradeneeded=function(){r.result.createObjectStore("content");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};}catch(e){rej(e);}});}
 function idbGet(k){return idb().then(function(db){return new Promise(function(res){var t=db.transaction("content").objectStore("content").get(k);t.onsuccess=function(){res(t.result||null);};t.onerror=function(){res(null);};});}).catch(function(){return null;});}
@@ -453,10 +470,47 @@ async function enterMei(user){
   if(!html){ alert("Your schedule isn't included in this file."); return; }
   openMei(shift,user,html);
   CHAT.eid=user.eid; chatPrimed=false; chatToasted={}; chatSeenRead=loadChatSeen();   // ready messaging for this agent
-  loadChatToken(); pollChat();
+  loadChatToken().then(function(){ signalChat(); }); pollChat();
+  greetUser(user);
+  maybePromptNick(user);                     // ask once (after the account exists) to attach a nickname to this EID
+  publishDirectory(user);                   // so the admin can see this account
   startAnnounce(shift);                     // also ticks reconcile() every 4s
   checkUpdate(shift,user);                  // pull the latest MeiNote in the background
+  lastUpdCheck=Date.now();
   reconcile();                              // apply any access/version change right away
+}
+function greetUser(user){
+  var h=new Date().getHours(), part=h<12?"Good morning":(h<18?"Good afternoon":"Good evening");
+  var name=(user.nick&&user.nick.trim())||user.eid;
+  var t=document.createElement("div"); t.className="toast"; t.style.borderLeftColor="#15803d";
+  var b=document.createElement("b"); b.style.color="#15803d"; b.textContent=part; t.appendChild(b);
+  t.appendChild(document.createTextNode(name+" 👋"));
+  $("toasts").appendChild(t); ping(); setTimeout(function(){ if(t.parentNode)t.remove(); }, 9000);
+}
+/* tell the MeiNote page whether messaging is on + unread count (drives its chat bubble) */
+function chatUnreadCount(){ var n=0; Object.keys(chatInbox||{}).forEach(function(th){ if((chatInbox[th].ts||0)>(chatSeenRead[th]||0)) n++; }); return n; }
+function bubbleHidden(){ return lsraw("meinote.portal.chatbubblehidden")==="1"; }
+function signalChat(){ try{ var w=$("meiFrame").contentWindow; if(!w)return; w.postMessage({type:"meinote-chat-available", on:!!CHAT.token, hidden:bubbleHidden()},"*"); w.postMessage({type:"meinote-chat-unread", n:chatUnreadCount()},"*"); }catch(e){} }
+/* account directory in the chat repo, so the admin can see every account created */
+async function publishDirectory(user){
+  if(!CFG.chatRaw) return;
+  var tok=await loadChatToken(); if(!tok) return;
+  var path="accounts/"+(await chatHash("acct:"+user.eid.toLowerCase()))+".json";
+  await chatPutRetry(path, function(o){ o.eid=user.eid; o.nick=(user.nick||o.nick||""); o.schedule=(user.schedule||o.schedule); o.design=(user.design||o.design||"standard"); if(!o.created)o.created=Date.now(); o.last=Date.now(); }, "account");
+}
+function nickPromptedKey(eid){ return "meinote.portal.nickprompted."+String(eid).toLowerCase(); }
+function maybePromptNick(user){
+  if(user.nick) return;
+  if(lsraw(nickPromptedKey(user.eid))) return;          // only ask once per account
+  lsSetRaw(nickPromptedKey(user.eid),"1");
+  setTimeout(function(){ $("nickInput").value=""; $("nickModal").hidden=false; try{$("nickInput").focus();}catch(e){} }, 800);
+}
+function setNickname(nick){
+  var s=jget(LS_SESS,null); if(!s||!s.eid) return;
+  var users=jget(LS_USERS,{}), key=s.eid.toLowerCase(), u=users[key]; if(!u) return;
+  u.nick=(nick||"").trim(); users[key]=u; jset(LS_USERS,users); curUser=u;
+  if(curShift) $("meiWho").innerHTML=esc(u.eid)+" · "+(u.nick?esc(u.nick)+" · ":"")+esc(SCHED[curShift]||curShift)+' <span style="opacity:.6">✎</span>';
+  publishDirectory(u);
 }
 /* keep each agent in step with the admin's access list, automatically */
 var reconciling=false;
@@ -466,6 +520,7 @@ async function reconcile(){
     var s=jget(LS_SESS,null); if(!s||!s.eid){ return; }
     var key=s.eid.toLowerCase(), acc=await loadAccess(); if(!acc){ return; }
     var users=jget(LS_USERS,{}), u=users[key]; if(!u){ return; }
+    if(acc.revoked && acc.revoked[key]){ delete users[key]; jset(LS_USERS,users); logout("Your access was removed by the admin."); return; }
     var rec=acc.users[key];
     if(acc.mode==="allowlist" && !rec){ delete users[key]; jset(LS_USERS,users); logout("Your access was removed by the admin."); return; }
     if(rec){
@@ -485,31 +540,44 @@ function toastMsg(text){
   t.appendChild(document.createTextNode(text)); t.querySelector(".x").onclick=function(){t.remove();};
   $("toasts").appendChild(t); setTimeout(function(){ if(t.parentNode)t.remove(); },20000);
 }
-function liveTick(){ if(!$("screen-mei").hidden){ poll(); reconcile(); pollChat(); } }
+function liveTick(){ if(!$("screen-mei").hidden){ poll(); reconcile(); pollChat();
+  if(pendingUpdate) doApplyUpdate();                                               // returned to the tab -> apply any pending MeiNote update
+  if(curShift && Date.now()-lastUpdCheck>30000){ lastUpdCheck=Date.now(); checkUpdate(curShift,curUser); } } }
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) liveTick(); });
 window.addEventListener("focus",liveTick);
 function rawURL(shift){ if(!CFG.rawBase)return null; var f=fileFor(shift); if(!f)return null; return CFG.rawBase+f+(CFG.rawBase.indexOf("?")<0?"?_=":"&_=")+Date.now(); }
+var lastUpdCheck=0, pendingUpdate=null, pendingTimer=null, updChecking=false;
 async function checkUpdate(shift,user){
-  var url=rawURL(shift); if(!url) return;
+  var url=rawURL(shift); if(!url || updChecking) return; updChecking=true;
   try{
     var r=await fetch(url,{cache:"no-store"}); if(!r.ok) return;
     var txt=await r.text(); if(txt.indexOf("MEINOTE")<0) return;          // sanity: it is a MeiNote page
     var h=await sha256hex(txt), c=await idbGet(shift);
     if(!c || c.hash!==h){
-      await idbSet(shift,{html:txt,hash:h,ts:Date.now()});
-      if(curShift===shift && c) updateToast(shift,user,txt);              // was showing an older copy -> offer reload
+      await idbSet(shift,{html:txt,hash:h,ts:Date.now()});                // newest copy cached -> used automatically next open
+      if(curShift===shift && c){ pendingUpdate={shift:shift,user:user,html:txt}; applyPending(); }   // live copy is older -> apply on its own
     }
-  }catch(e){}
+  }catch(e){}finally{ updChecking=false; }
 }
-function updateToast(shift,user,html){
+/* auto-apply a freshly pulled MeiNote without anyone re-downloading the portal */
+function doApplyUpdate(){ if(!pendingUpdate) return; var p=pendingUpdate; pendingUpdate=null; if(pendingTimer){clearInterval(pendingTimer);pendingTimer=null;} if(curShift===p.shift){ openMei(p.shift,p.user,p.html); toastMsg("MeiNote updated to the latest version."); } }
+function applyPending(){
+  if(!pendingUpdate) return;
+  if(document.hidden){ doApplyUpdate(); return; }                         // they're away -> swap silently now
+  if(pendingTimer) return;                                                // a countdown is already showing
+  var secs=10;
   var t=document.createElement("div"); t.className="toast"; t.style.borderLeftColor="#15803d";
-  t.innerHTML='<button class="x" aria-label="Dismiss">&times;</button><b style="color:#15803d">MeiNote updated</b>';
-  t.appendChild(document.createTextNode("A newer version is ready."));
-  var btn=document.createElement("button"); btn.textContent="Reload now";
-  btn.style.cssText="margin-top:8px;background:#15803d;color:#fff;padding:6px 14px;border-radius:9px;font-size:13px;display:block;border:0;font-weight:600;cursor:pointer";
-  btn.onclick=function(){ openMei(shift,user,html); t.remove(); };
-  t.querySelector(".x").onclick=function(){t.remove();};
-  t.appendChild(btn); $("toasts").appendChild(t);
+  var b=document.createElement("b"); b.style.color="#15803d"; b.textContent="MeiNote updated"; t.appendChild(b);
+  var line=document.createElement("div"); t.appendChild(line);
+  var row=document.createElement("div"); row.style.cssText="margin-top:8px;display:flex;gap:8px";
+  var now=document.createElement("button"); now.textContent="Refresh now"; now.style.cssText="background:#15803d;color:#fff;padding:6px 12px;border-radius:9px;font-size:13px;border:0;font-weight:600;cursor:pointer";
+  var later=document.createElement("button"); later.textContent="Keep editing"; later.style.cssText="background:#e2e8f0;color:#0f172a;padding:6px 12px;border-radius:9px;font-size:13px;border:0;font-weight:600;cursor:pointer";
+  row.appendChild(now); row.appendChild(later); t.appendChild(row); $("toasts").appendChild(t);
+  function cleanup(){ if(pendingTimer){clearInterval(pendingTimer);pendingTimer=null;} if(t.parentNode)t.remove(); }
+  function tick(){ if(secs<=0){ cleanup(); doApplyUpdate(); return; } line.textContent="A newer version is ready — refreshing in "+secs+"s…"; secs--; }
+  pendingTimer=setInterval(tick,1000); tick();
+  now.onclick=function(){ cleanup(); doApplyUpdate(); };
+  later.onclick=function(){ cleanup(); };                                 // stays pending; applies when they next switch back
 }
 $("meiLogout").onclick=function(){ logout(); };
 
@@ -612,34 +680,60 @@ $("apExport").onclick=function(){ applyAdminFields(function(){
 
 /* ---------- accounts & access (admin) ---------- */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
-var accWork=null;
+var accWork=null, accDir={}, accDelDirs=[];
 function designOptions(sel){ return Object.keys(DESIGNS).map(function(k){ return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(DESIGNS[k])+'</option>'; }).join(''); }
+async function loadDirectory(){
+  var out={}; await loadChatToken(); var auth=chatAuth(); if(!auth||!CFG.chatApi) return out;
+  try{
+    var r=await fetch(CFG.chatApi+"accounts?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"});
+    if(!r.ok) return out;
+    var files=await r.json();
+    for(var i=0;i<files.length;i++){ var f=files[i]; if(!/\.json$/.test(f.name)) continue; var d=await chatRawJson("accounts/"+f.name);
+      if(d&&d.eid) out[d.eid.toLowerCase()]={eid:d.eid, nick:d.nick||"", schedule:d.schedule||"", design:d.design||"standard", created:d.created, last:d.last, _file:f.name}; }
+  }catch(e){}
+  return out;
+}
+function chatDeleteFile(fname){ var auth=chatAuth(); if(!auth) return Promise.resolve();
+  return fetch(CFG.chatApi+"accounts/"+fname+"?ref="+encodeURIComponent(CFG.chatBranch||"main"),{headers:auth,cache:"no-store"}).then(function(g){
+    if(!g.ok) return; return g.json().then(function(j){ return fetch(CFG.chatApi+"accounts/"+fname,{method:"DELETE",headers:auth,body:JSON.stringify({message:"remove account",sha:j.sha,branch:(CFG.chatBranch||"main")})}); }); }).catch(function(){});
+}
 $("apAccounts").onclick=function(){ openAccounts(); };
 async function openAccounts(){
   $("acMsg").className="msg"; $("acMsg").textContent="Loading…";
   await loadVersions();
   var acc=await loadAccess();
-  accWork={mode:(acc&&acc.mode)||"open", users:acc&&acc.users?JSON.parse(JSON.stringify(acc.users)):{}};
+  accWork={mode:(acc&&acc.mode)||"open", users:acc&&acc.users?JSON.parse(JSON.stringify(acc.users)):{}, revoked:(acc&&acc.revoked)?JSON.parse(JSON.stringify(acc.revoked)):{}};
+  accDelDirs=[]; accDir=await loadDirectory();                 // every account agents actually created
+  Object.keys(accDir).forEach(function(k){
+    if(!accWork.users[k]) accWork.users[k]={eid:accDir[k].eid, design:accDir[k].design||"standard", pwepoch:0};
+    accWork.users[k].nick=accDir[k].nick; accWork.users[k]._dir=true;
+  });
   $("acMode").checked=accWork.mode==="allowlist"; $("acNewDesign").innerHTML=designOptions("standard"); $("acMsg").textContent="";
   renderAcc(); show("screen-accounts");
 }
 function renderAcc(){
   var all=Object.keys(accWork.users).sort(), box=$("acList");
   var q=($("acSearch").value||"").trim().toLowerCase();
-  var keys=q?all.filter(function(k){ return k.indexOf(q)>=0; }):all;
+  var keys=q?all.filter(function(k){ var u=accWork.users[k]; return k.indexOf(q)>=0 || (u.nick&&u.nick.toLowerCase().indexOf(q)>=0); }):all;
   $("acCount").textContent="("+all.length+(all.length===1?" account)":" accounts)");
-  if(!all.length){ box.innerHTML='<p class="hint">No EIDs yet. Add some below, or leave the allowlist off so anyone can sign up.</p>'; return; }
-  if(!keys.length){ box.innerHTML='<p class="hint">No EID matches that search.</p>'; return; }
+  if(!all.length){ box.innerHTML='<p class="hint">No accounts yet. Agents show up here once they sign in — or add an EID below.</p>'; return; }
+  if(!keys.length){ box.innerHTML='<p class="hint">No EID or nickname matches that search.</p>'; return; }
   box.innerHTML=keys.map(function(k){ var u=accWork.users[k];
-    return '<div class="acrow">'
-      +'<b style="flex:0 0 86px;font-size:13px;overflow:hidden;text-overflow:ellipsis">'+esc(u.eid||k)+'</b>'
-      +'<select data-eid="'+esc(k)+'" class="acd" style="flex:1;min-width:0;padding:6px">'+designOptions(u.design||"standard")+'</select>'
+    return '<div class="acrow" style="flex-wrap:wrap">'
+      +'<b style="font-size:13px">'+esc(u.eid||k)+'</b>'
+      +(u.nick?'<span style="font-size:12px;color:var(--muted)">'+esc(u.nick)+'</span>':'')
+      +'<select data-eid="'+esc(k)+'" class="acd" style="flex:1;min-width:90px;padding:6px">'+designOptions(u.design||"standard")+'</select>'
+      +'<button type="button" data-chats="'+esc(k)+'" class="btn sec" style="padding:5px 9px;font-size:12px">Chats</button>'
       +'<button type="button" data-reset="'+esc(k)+'" class="btn sec" style="padding:5px 8px;font-size:12px">Reset</button>'
-      +'<button type="button" data-rm="'+esc(k)+'" class="btn sec" style="padding:5px 9px;font-size:12px;color:var(--red)">✕</button></div>';
+      +'<button type="button" data-rm="'+esc(k)+'" class="btn sec" style="padding:5px 9px;font-size:12px;color:var(--red)">Delete</button></div>';
   }).join('');
   [].forEach.call(box.querySelectorAll('.acd'),function(s){ s.onchange=function(){ accWork.users[s.dataset.eid].design=s.value; }; });
+  [].forEach.call(box.querySelectorAll('[data-chats]'),function(b){ b.onclick=function(){ openChatLog(accWork.users[b.dataset.chats].eid); }; });
   [].forEach.call(box.querySelectorAll('[data-reset]'),function(b){ b.onclick=function(){ var k=b.dataset.reset; accWork.users[k].pwepoch=(accWork.users[k].pwepoch||0)+1; b.textContent="Reset ✓"; b.disabled=true; }; });
-  [].forEach.call(box.querySelectorAll('[data-rm]'),function(b){ b.onclick=function(){ delete accWork.users[b.dataset.rm]; renderAcc(); }; });
+  [].forEach.call(box.querySelectorAll('[data-rm]'),function(b){ b.onclick=function(){ var k=b.dataset.rm;
+      if(accDir[k]&&accDir[k]._file) accDelDirs.push(accDir[k]._file);
+      accWork.revoked=accWork.revoked||{}; accWork.revoked[k]=1;                 // logs them out on their next sync
+      delete accWork.users[k]; renderAcc(); }; });
 }
 $("acAdd").onclick=function(){
   var eid=$("acNewEid").value.trim(); if(!eid) return; var k=eid.toLowerCase();
@@ -650,9 +744,19 @@ $("acAdd").onclick=function(){
 $("acSearch").addEventListener("input",renderAcc);
 $("acMode").onchange=function(){ accWork.mode=$("acMode").checked?"allowlist":"open"; };
 $("acBack").onclick=function(){ enterAdmin(); };
+function cleanAccess(a){
+  var o={mode:a.mode, users:{}, revoked:a.revoked||{}};
+  Object.keys(a.users).forEach(function(k){ var u=a.users[k]; o.users[k]={eid:u.eid, design:u.design||"standard", pwepoch:u.pwepoch||0}; });
+  return o;
+}
 $("acSave").onclick=async function(){
   var out=$("acMsg"); out.className="msg"; out.textContent="Saving…";
-  if(await writeAccess(accWork,out)){ accessCache=accWork; try{localStorage.setItem("meinote.portal.access",JSON.stringify(accWork));}catch(e){} out.className="msg ok"; out.textContent="Saved. Agents pick this up within a few seconds."; }
+  var clean=cleanAccess(accWork);
+  if(await writeAccess(clean,out)){
+    accessCache=clean; try{localStorage.setItem("meinote.portal.access",JSON.stringify(clean));}catch(e){}
+    for(var i=0;i<accDelDirs.length;i++){ await chatDeleteFile(accDelDirs[i]); } accDelDirs=[];
+    out.className="msg ok"; out.textContent="Saved. Agents pick this up within a few seconds.";
+  }
 };
 async function writeAccess(acc,out){
   var token=lsraw("meinote.portal.ghtoken");
@@ -722,7 +826,7 @@ async function chatSend(toEid,text){
   var msg={id:"m"+Date.now()+Math.random().toString(16).slice(2,6), from:from, to:to, text:text, ts:Date.now()};
   var okT=await chatPutRetry("t/"+th+".json",function(o){ o.a=o.a||parts[0]; o.b=o.b||parts[1]; o.messages=o.messages||[]; if(!o.messages.some(function(m){return m.id===msg.id;})) o.messages.push(msg); if(o.messages.length>500) o.messages=o.messages.slice(-500); },"msg");
   if(!okT) return {ok:false,err:"Couldn't send just now — try again."};
-  await bumpInbox(from,th,to,msg.ts); await bumpInbox(to,th,from,msg.ts);
+  await Promise.all([ bumpInbox(from,th,to,msg.ts), bumpInbox(to,th,from,msg.ts) ]);
   return {ok:true, msg:msg, th:th, "with":to};
 }
 var chatPolling=false;
@@ -743,6 +847,7 @@ async function pollChat(){
     });
     chatPrimed=true;                                                         // prime after the FIRST poll even if the inbox was empty
     if(!$("chatPanel").hidden){ renderConvos(); if(chatOpenThread) renderThread(true); }
+    signalChat();                                                            // update the MeiNote chat bubble's unread badge
   }catch(e){}finally{ chatPolling=false; }
 }
 function chatNotify(withEid,th){
@@ -789,7 +894,8 @@ async function chatSendUI(){
   await renderThread(true); renderConvos();
 }
 /* admin: read every conversation (silent) */
-async function openChatLog(){
+async function openChatLog(eidFilter){
+  eidFilter=(typeof eidFilter==="string")?eidFilter.toLowerCase():null;
   $("chatLogPanel").hidden=false; $("clThread").hidden=true;
   var box=$("clList"); box.innerHTML='<p class="hint" style="padding:6px">Loading…</p>';
   await loadChatToken(); var auth=chatAuth();
@@ -799,8 +905,9 @@ async function openChatLog(){
   if(!r.ok){ box.innerHTML='<p class="hint" style="padding:6px">'+(r.status===404?"No conversations yet.":"Couldn’t load (HTTP "+r.status+").")+'</p>'; return; }
   var files=await r.json(), items=[];
   for(var i=0;i<files.length;i++){ var f=files[i]; if(!/\.json$/.test(f.name)) continue; var d=await chatRawJson("t/"+f.name); if(d&&d.messages&&d.messages.length){ var last=d.messages[d.messages.length-1]; items.push({name:f.name,a:d.a,b:d.b,ts:last.ts,n:d.messages.length}); } }
+  if(eidFilter) items=items.filter(function(it){ return String(it.a).toLowerCase()===eidFilter||String(it.b).toLowerCase()===eidFilter; });
   items.sort(function(x,y){return y.ts-x.ts;});
-  if(!items.length){ box.innerHTML='<p class="hint" style="padding:6px">No conversations yet.</p>'; return; }
+  if(!items.length){ box.innerHTML='<p class="hint" style="padding:6px">'+(eidFilter?"No conversations for "+esc(eidFilter)+".":"No conversations yet.")+'</p>'; return; }
   box.innerHTML=items.map(function(it){ return '<button type="button" class="convo" data-f="'+esc(it.name)+'">'+esc(it.a)+' ↔ '+esc(it.b)+' <span style="color:var(--muted);font-weight:500">· '+it.n+' · '+fmtTime(it.ts)+'</span></button>'; }).join('');
   [].forEach.call(box.querySelectorAll('.convo'),function(btn){ btn.onclick=function(){ showLogThread(btn.dataset.f); }; });
 }
@@ -816,7 +923,7 @@ $("chatNewEid").addEventListener("keydown",function(e){ if(e.key==="Enter") star
 $("chatSendBtn").onclick=chatSendUI;
 $("chatInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); chatSendUI(); } });
 $("clClose").onclick=function(){ $("chatLogPanel").hidden=true; };
-$("apChatLog").onclick=openChatLog;
+$("apChatLog").onclick=function(){ openChatLog(); };
 $("apChatEnable").onclick=async function(){
   var tok=$("apChatToken").value.trim(), m=$("apMsg");
   if(!tok){ m.className="msg err"; m.textContent="Enter the chat passcode first."; return; }
@@ -831,7 +938,17 @@ $("apChatEnable").onclick=async function(){
     else{ m.className="msg err"; m.textContent="Couldn’t turn it on (HTTP "+put.status+") — check the chat passcode’s permissions."; }
   }catch(e){ m.className="msg err"; m.textContent="Couldn’t reach the chat server."; }
 };
-window.addEventListener("message",function(e){ var d=e&&e.data; if(d&&d.type==="meinote-open-chat") openChat(d.eid||""); });
+window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return;
+  if(d.type==="meinote-open-chat") openChat(d.eid||"");
+  else if(d.type==="meinote-chat-hide"){ lsSetRaw("meinote.portal.chatbubblehidden", d.hidden?"1":""); signalChat(); }
+});
+/* nickname modal */
+$("nickClose").onclick=function(){ $("nickModal").hidden=true; };
+$("nickSave").onclick=function(){ setNickname($("nickInput").value); $("nickModal").hidden=true; };
+$("nickInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("nickSave").click(); } });
+/* click the dark backdrop (outside the card) to close any popup; Esc closes too */
+["chatPanel","chatLogPanel","nickModal"].forEach(function(id){ $(id).addEventListener("mousedown",function(e){ if(e.target===$(id)){ if(id==="chatPanel") closeChat(); else $(id).hidden=true; } }); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"){ if(!$("chatPanel").hidden) closeChat(); else if(!$("chatLogPanel").hidden) $("chatLogPanel").hidden=true; else if(!$("nickModal").hidden) $("nickModal").hidden=true; } });
 
 /* ---------- resume session ---------- */
 (function(){
