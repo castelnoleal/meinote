@@ -252,7 +252,7 @@ html.dark #scheduleTable th,html.dark #scheduleTable td{border-color:#555}
 </h1>
 
 <span class="text-[10px] text-blue-200 tracking-wider">
-Multi Entry Interface for Notation, Organization & Task Execution | by Castel Noleal | <a href="#" data-meinote="legacy" class="underline hover:text-white" title="Open the classic V.5 screen">Classic V.5</a>
+Multi Entry Interface for Notation, Organization & Task Execution | by Castel Noleal
 </span>
 
 </div>
@@ -1236,8 +1236,7 @@ Creditor name, last 4 of account #.
 (function(){
   document.title = MEINOTE.title;
   document.querySelectorAll('[data-meinote="shift"]').forEach(function(el){ el.textContent = MEINOTE.shift; });
-  var legacy = document.querySelector('[data-meinote="legacy"]');
-  if(legacy) legacy.href = MEINOTE.toolsBase + "legacy/" + MEINOTE.legacyPage;
+  window.openLegacy = function(){ var url = MEINOTE.toolsBase + "legacy/" + MEINOTE.legacyPage; var w = window.open(url, "_blank"); if(!w) location.href = url; };
   // the CSAT calculator loads the first time it is opened, so the page opens fine offline
   var csat = document.querySelector('[data-meinote="csat"]');
   var csatBtn = document.querySelector('button[title="Open CSAT Calculator"]');
@@ -2090,6 +2089,11 @@ function searchKB(){
 
     let results = [];
 
+    // Classic V.5 (legacy) is reachable only through search now — type "legacy", "classic" or "v.5"
+    if(/^(leg|clas|old)/.test(query) || /^v\.?5$/.test(query) || query === "classic v.5"){
+        results.push({ type:"command", title:"Open Classic V.5 (legacy)", score:100 });
+    }
+
     // ==========================================
     // 1. SEARCH MEINOTE NOTATION TEMPLATES
     // ==========================================
@@ -2226,6 +2230,21 @@ function searchKB(){
                 // Close floating popup if present
                 document.getElementById("kbSearchPopup")
                     ?.classList.add("hidden");
+            };
+
+        } else if(result.type === "command"){
+
+            btn.innerHTML =
+                `<span style="color:#9333ea;font-weight:bold">
+                    🕹 OPEN
+                 </span>
+                 &nbsp; ${result.title}`;
+
+            btn.onclick = () => {
+                if(typeof openLegacy === "function") openLegacy();
+                document.getElementById("kbSearch").value = "";
+                container.innerHTML = "";
+                document.getElementById("kbSearchPopup")?.classList.add("hidden");
             };
 
         } else {

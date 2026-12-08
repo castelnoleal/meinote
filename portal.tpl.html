@@ -195,7 +195,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 <!-- ===== MEINOTE FULLSCREEN (agent) ===== -->
 <div id="screen-mei" hidden>
   <div class="meibar"><b id="meiTitle">MEINOTE</b><span class="who" id="meiWho"></span><span class="sp"></span><button id="meiLogout">Log out</button></div>
-  <iframe id="meiFrame" title="MeiNote"></iframe>
+  <iframe id="meiFrame" title="MeiNote" allow="display-capture; clipboard-write; clipboard-read"></iframe>
 </div>
 
 <div id="toasts"></div>
@@ -235,7 +235,9 @@ function ping(){ try{var a=new (window.AudioContext||window.webkitAudioContext)(
 function annDismissed(){ try{return JSON.parse(localStorage.getItem("meinote.portal.anndismiss"))||{};}catch(e){return {};} }
 function markDismissed(id){ var d=annDismissed(); d[id]=1; try{localStorage.setItem("meinote.portal.anndismiss",JSON.stringify(d));}catch(e){} }
 function removeAnn(id){ var r=annToasts[id]; if(r){ if(r.timer)clearTimeout(r.timer); if(r.el&&r.el.parentNode)r.el.remove(); delete annToasts[id]; } }
-function showAnn(a){
+function annSeen(){ try{return JSON.parse(localStorage.getItem("meinote.portal.annseen"))||{};}catch(e){return {};} }
+function saveSeen(s){ try{localStorage.setItem("meinote.portal.annseen",JSON.stringify(s));}catch(e){} }
+function showAnn(a, firstSeen){
   ping(); try{ if(window.Notification&&Notification.permission==="granted") new Notification("MeiNote announcement",{body:a.message}); }catch(e){}
   var t=document.createElement("div"); t.className="toast";
   var b=document.createElement("b"); b.textContent="Announcement"; t.appendChild(b);
@@ -243,29 +245,35 @@ function showAnn(a){
   if(a.closable){ var x=document.createElement("button"); x.className="x"; x.setAttribute("aria-label","Dismiss"); x.innerHTML="&times;"; x.onclick=function(){ markDismissed(a.id); removeAnn(a.id); }; t.appendChild(x); }
   $("toasts").appendChild(t);
   var rec={el:t,timer:null};
-  if(a.duration>0){ rec.timer=setTimeout(function(){ removeAnn(a.id); }, Math.max(1000,((a.time||0)+a.duration*1000)-Date.now())); }
+  if(a.duration>0){ rec.timer=setTimeout(function(){ removeAnn(a.id); }, Math.max(1000,((firstSeen||Date.now())+a.duration*1000)-Date.now())); }
   annToasts[a.id]=rec;
 }
 function poll(){
   if(!CFG.announceRaw) return;
   fetch(CFG.announceRaw+(CFG.announceRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
-    if(!d) return;
-    var now=Date.now(), dismissed=annDismissed(), active={};
-    (d.announcements||[]).forEach(function(a){
+    if(!d||!d.announcements) return;
+    var now=Date.now(), dismissed=annDismissed(), seen=annSeen(), active={}, live={}, changed=false;
+    d.announcements.forEach(function(a){
       if(!a||!a.id||!a.message) return;
+      live[a.id]=1;
       var sch=a.schedule||"all"; if(sch!=="all"&&sch!==mySchedule) return;
-      if(a.duration>0 && (now-(a.time||0))>a.duration*1000) return;      // expired
-      if(a.closable && dismissed[a.id]) return;                          // dismissed by this agent
-      active[a.id]=1; if(!annToasts[a.id]) showAnn(a);
+      if(a.closable && dismissed[a.id]) return;                          // this agent closed it
+      if(!seen[a.id]){ seen[a.id]=now; changed=true; }                   // first time THIS device sees it
+      if(a.duration>0 && (now-seen[a.id])>a.duration*1000) return;       // expired — timed from first view here, so a wrong device clock can't hide it
+      active[a.id]=1; if(!annToasts[a.id]) showAnn(a, seen[a.id]);
     });
-    Object.keys(annToasts).forEach(function(id){ if(!active[id]) removeAnn(id); });   // admin removed / expired
+    Object.keys(seen).forEach(function(id){ if(!live[id]){ delete seen[id]; changed=true; } });        // admin deleted it -> forget bookkeeping
+    if(changed) saveSeen(seen);
+    var dchg=false; Object.keys(dismissed).forEach(function(id){ if(!live[id]){ delete dismissed[id]; dchg=true; } });
+    if(dchg) try{localStorage.setItem("meinote.portal.anndismiss",JSON.stringify(dismissed));}catch(e){}
+    Object.keys(annToasts).forEach(function(id){ if(!active[id]) removeAnn(id); });   // removed / expired / dismissed
   }).catch(function(){});
 }
 function startAnnounce(schedule){
   mySchedule=schedule;
   try{ if(window.Notification&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
-  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); }, 6000);   // near-immediate announcements + version/access sync
+  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); }, 4000);   // near-immediate announcements + version/access sync
 }
 function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
 

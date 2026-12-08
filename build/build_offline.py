@@ -47,8 +47,8 @@ for shift_name, legacy_name in SHIFTS:
     html = html.replace("</head>", blob, 1)
     # repoint the five castelmei.com loaders at the inlined blobs
     reps = [
-      ('legacy.href = MEINOTE.toolsBase + "legacy/" + MEINOTE.legacyPage;',
-       'legacy.href = "#"; legacy.addEventListener("click", function(ev){ ev.preventDefault(); toggleHtmlViewer(MEI_TOOLURL("legacy")); });'),
+      ('window.openLegacy = function(){ var url = MEINOTE.toolsBase + "legacy/" + MEINOTE.legacyPage; var w = window.open(url, "_blank"); if(!w) location.href = url; };',
+       'window.openLegacy = function(){ toggleHtmlViewer(MEI_TOOLURL("legacy")); };'),
       ('csat.src = MEINOTE.toolsBase + "ccast-calculator.html";', 'csat.src = MEI_TOOLURL("ccast-calculator.html");'),
       ('f.src=url||MEINOTE.toolsBase+"MeiScript_V.0.1.0.html";', 'f.src=url||MEI_TOOLURL("MeiScript_V.0.1.0.html");'),
       ('toggleHtmlViewer(MEINOTE.toolsBase+"missed-interaction-tracker.html")', 'toggleHtmlViewer(MEI_TOOLURL("missed-interaction-tracker.html"))'),
