@@ -2089,9 +2089,12 @@ function searchKB(){
 
     let results = [];
 
-    // Classic V.5 (legacy) is reachable only through search now — type "legacy", "classic" or "v.5"
+    // Hidden commands reachable only through search
     if(/^(leg|clas|old)/.test(query) || /^v\.?5$/.test(query) || query === "classic v.5"){
-        results.push({ type:"command", title:"Open Classic V.5 (legacy)", score:100 });
+        results.push({ type:"command", action:"legacy", title:"Open Classic V.5 (legacy)", score:100 });
+    }
+    if(/^(chat|messa|msg|dm|talk|pm)/.test(query)){
+        results.push({ type:"command", action:"chat", title:"Open Messages \u2014 chat an EID", score:100 });
     }
 
     // ==========================================
@@ -2236,12 +2239,17 @@ function searchKB(){
 
             btn.innerHTML =
                 `<span style="color:#9333ea;font-weight:bold">
-                    🕹 OPEN
+                    ${result.action === "chat" ? "💬 CHAT" : "🕹 OPEN"}
                  </span>
                  &nbsp; ${result.title}`;
 
             btn.onclick = () => {
-                if(typeof openLegacy === "function") openLegacy();
+                if(result.action === "chat"){
+                    try{ if(window.parent && window.parent !== window) window.parent.postMessage({type:"meinote-open-chat"}, "*");
+                         else if(typeof showToast === "function") showToast("Open Messages from the portal sign-in.", "info"); }catch(e){}
+                } else {
+                    if(typeof openLegacy === "function") openLegacy();
+                }
                 document.getElementById("kbSearch").value = "";
                 container.innerHTML = "";
                 document.getElementById("kbSearchPopup")?.classList.add("hidden");

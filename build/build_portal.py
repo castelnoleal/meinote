@@ -19,7 +19,13 @@ cfg={
  "rawBase":"https://raw.githubusercontent.com/castelnoleal/meinote/main/offline/",
  "versionsRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/versions.json",
  "versionsApi":"https://api.github.com/repos/castelnoleal/meinote/contents/versions.json",
- "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html"}
+ "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html"},
+ # agent-to-agent messaging lives in a SEPARATE chat-only repo (create it public).
+ "chatRaw":"https://raw.githubusercontent.com/castelnoleal/meinote-chat/main/",
+ "chatApi":"https://api.github.com/repos/castelnoleal/meinote-chat/contents/",
+ "chatBranch":"main",
+ "chatXor":"JcATttrVubyBEw7y14EiB0ZFRucUjgCg",   # obscures the chat passcode stored in key.json (keep stable)
+ "chatSalt":"749f1971d996b529249980f601453520"   # obscures thread/inbox file names (keep stable)
 }
 out=tpl.replace("__PORTAL_CFG__", json.dumps(cfg)).replace("__PORTAL_MEI__", json.dumps(mei))
 (R/"MeiNote_Portal.html").write_text(out, encoding="utf-8")
