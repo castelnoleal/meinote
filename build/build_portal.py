@@ -22,6 +22,8 @@ cfg={
  "files":{"openers":"index_openers_offline.html","midshift":"index_midshift_offline.html","closers":"index_closers_offline.html"},
  # the portal pulls its own program from here each time it opens -> code updates reach agents with no re-download
  "appRaw":"https://raw.githubusercontent.com/castelnoleal/meinote/main/portal-app.js",
+ "superAdmins":["439055"],   # full admin from inside MeiNote, no separate admin login
+
  # agent-to-agent messaging lives in a SEPARATE chat-only repo (create it public).
  "chatRaw":"https://raw.githubusercontent.com/castelnoleal/meinote-chat/main/",
  "chatApi":"https://api.github.com/repos/castelnoleal/meinote-chat/contents/",

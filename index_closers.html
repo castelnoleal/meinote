@@ -6132,18 +6132,23 @@ document.body.appendChild(panel);
 /* ---- chat shortcut bubble (messaging lives in the portal; shows only when the portal says it's on) ---- */
 (function(){
   var st=document.createElement("style");
-  st.textContent="#meiChatBtn{position:fixed;right:22px;bottom:86px;z-index:60;width:52px;height:52px;border-radius:50%!important;color:#fff;font-size:20px;background:linear-gradient(135deg,#6d28d9,#7c3aed);box-shadow:0 10px 25px rgba(15,23,42,.35);display:none;align-items:center;justify-content:center;border:0;cursor:pointer}#meiChatBtn b{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#dc2626;color:#fff;font:700 11px/20px Inter,sans-serif;padding:0 5px}#meiChatBtn .meiChatX{position:absolute;top:-6px;left:-6px;width:18px;height:18px;border-radius:50%;background:#334155;color:#fff;font:700 12px/18px Inter,sans-serif;opacity:0;transition:opacity .15s}#meiChatBtn:hover .meiChatX{opacity:1}";
+  st.textContent="#meiChatBtn{position:fixed;right:22px;bottom:86px;z-index:60;width:52px;height:52px;border-radius:50%!important;color:#fff;font-size:20px;background:linear-gradient(135deg,#6d28d9,#7c3aed);box-shadow:0 10px 25px rgba(15,23,42,.35);display:none;align-items:center;justify-content:center;border:0;cursor:pointer}#meiChatBtn b{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#dc2626;color:#fff;font:700 11px/20px Inter,sans-serif;padding:0 5px}#meiChatBtn .meiChatX{position:absolute;top:-6px;left:-6px;width:18px;height:18px;border-radius:50%;background:#334155;color:#fff;font:700 12px/18px Inter,sans-serif;opacity:0;transition:opacity .15s}#meiChatBtn:hover .meiChatX{opacity:1}#meiAdminBtn{position:fixed;right:22px;bottom:150px;z-index:60;width:52px;height:52px;border-radius:50%!important;font-size:22px;background:linear-gradient(135deg,#b91c1c,#dc2626);box-shadow:0 10px 25px rgba(15,23,42,.35);display:none;align-items:center;justify-content:center;border:0;cursor:pointer}";
   document.head.appendChild(st);
   var btn=document.createElement("button"); btn.id="meiChatBtn"; btn.type="button"; btn.title="Messages";
   btn.innerHTML='<i class="fas fa-comment-dots"></i><b hidden></b><span class="meiChatX" title="Hide chat button">×</span>';
   document.body.appendChild(btn);
+  var role=null;
+  var abtn=document.createElement("button"); abtn.id="meiAdminBtn"; abtn.type="button"; abtn.title="Dashboard"; abtn.textContent="🛡️"; abtn.style.display="none";
+  document.body.appendChild(abtn);
+  function refreshAdmin(){ abtn.style.display=((role==="super"||role==="mini") && panel.classList.contains("hidden"))?"flex":"none"; abtn.title=(role==="super")?"Admin dashboard":"Team"; }
+  abtn.addEventListener("click",function(){ try{ if(window.parent&&window.parent!==window) window.parent.postMessage({type:"meinote-open-admin"},"*"); }catch(e){} });
   var on=false, hidden=false, chk=null;
   function post(m){ try{ if(window.parent&&window.parent!==window) window.parent.postMessage(m,"*"); }catch(e){} }
   function refresh(){ btn.style.display=(on && !hidden && panel.classList.contains("hidden"))?"flex":"none"; if(chk)chk.checked=!hidden; }
   btn.addEventListener("click",function(e){ if(e.target&&e.target.classList&&e.target.classList.contains("meiChatX")){ e.stopPropagation(); post({type:"meinote-chat-hide",hidden:true}); return; } post({type:"meinote-open-chat"}); });
-  window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return; if(d.type==="meinote-chat-available"){ on=!!d.on; hidden=!!d.hidden; refresh(); } else if(d.type==="meinote-chat-unread"){ var b=btn.querySelector("b"); var n=d.n||0; b.hidden=!n; b.textContent=n>99?"99+":n; } });
+  window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return; if(d.type==="meinote-chat-available"){ on=!!d.on; hidden=!!d.hidden; role=d.role||null; refresh(); refreshAdmin(); } else if(d.type==="meinote-chat-unread"){ var b=btn.querySelector("b"); var n=d.n||0; b.hidden=!n; b.textContent=n>99?"99+":n; } });
   try{ var exp=document.getElementById("meiHistExport"); if(exp&&exp.parentNode){ var lbl=document.createElement("label"); lbl.style.cssText="display:flex;align-items:center;gap:4px;margin-left:8px;cursor:pointer"; chk=document.createElement("input"); chk.type="checkbox"; chk.checked=!hidden; chk.onchange=function(){ post({type:"meinote-chat-hide", hidden:!chk.checked}); }; lbl.appendChild(chk); lbl.appendChild(document.createTextNode("Chat")); exp.parentNode.appendChild(lbl); } }catch(e){}
-  setInterval(refresh,800);
+  setInterval(function(){refresh();refreshAdmin();},800);
 })();
 
 var tab="today", openId=null, openVer={};
