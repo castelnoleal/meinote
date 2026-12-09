@@ -408,7 +408,11 @@ async function loadAccess(){
   if(!CFG.accessRaw) return null;
   try{
     var r=await fetch(CFG.accessRaw+(CFG.accessRaw.indexOf("?")<0?"?_=":"&_=")+Date.now(),{cache:"no-store"});
-    if(r.ok){ var j=await r.json(); j.users=j.users||{}; accessCache=j; try{localStorage.setItem("meinote.portal.access",JSON.stringify(j));}catch(e){} return j; }
+    if(r.ok){ var j=await r.json(); j.users=j.users||{};
+      // Stale-CDN guard: raw.githubusercontent can serve a pre-save copy for a few minutes.
+      // Never let an older copy clobber a newer one we already hold (e.g. a just-saved restore).
+      if(accessCache && Number(accessCache.ts||0) > Number(j.ts||0)) return accessCache;
+      accessCache=j; try{localStorage.setItem("meinote.portal.access",JSON.stringify(j));}catch(e){} return j; }
     if(r.status===404) return null;                 // no list yet -> open
     return accessCache || safeLocalAccess();
   }catch(e){ return accessCache || safeLocalAccess(); }
@@ -776,7 +780,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.10-c";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.10-d";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -847,7 +851,7 @@ $("acChatOnly").addEventListener("change",renderAcc);
 $("acMode").onchange=function(){ accWork.mode=$("acMode").checked?"allowlist":"open"; };
 $("acBack").onclick=function(){ if(adminFromAgent) backToMei(); else enterAdmin(); };
 function cleanAccess(a){
-  var o={mode:a.mode, users:{}, revoked:a.revoked||{}, admins:a.admins||{}};
+  var o={mode:a.mode, users:{}, revoked:a.revoked||{}, admins:a.admins||{}, ts:Date.now()};
   Object.keys(a.users).forEach(function(k){ var u=a.users[k]; o.users[k]={eid:u.eid, design:u.design||"standard", pwepoch:u.pwepoch||0}; });
   return o;
 }
