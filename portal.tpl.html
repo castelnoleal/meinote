@@ -239,7 +239,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 
 <!-- ===== MEINOTE FULLSCREEN (agent) ===== -->
 <div id="screen-mei" hidden>
-  <div class="meibar"><b id="meiTitle">MEINOTE</b><span class="who" id="meiWho"></span><span class="sp"></span><button id="meiLogout">Log out</button></div>
+  <div class="meibar"><b id="meiTitle">MEINOTE</b><span class="who" id="meiWho"></span><span class="sp"></span><button id="meiAdmin" hidden style="margin-right:8px">⚙ Admin</button><button id="meiLogout">Log out</button></div>
   <iframe id="meiFrame" title="MeiNote" allow="display-capture; clipboard-write; clipboard-read"></iframe>
 </div>
 
@@ -267,7 +267,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
   <div class="chatcard">
     <div class="chathead"><b>Message log</b><button type="button" class="x" id="clClose" aria-label="Close">&times;</button></div>
     <div class="chatbody">
-      <div class="chatconvos" id="clList" style="max-height:220px"></div>
+      <div class="chatconvos" id="clList" style="max-height:38vh"></div>
       <div id="clThread" hidden style="flex:1;min-height:0;display:flex;flex-direction:column">
         <div style="padding:8px 14px;font-weight:600;border-bottom:1px solid var(--line)" id="clThreadTitle"></div>
         <div class="chatmsgs" id="clMsgs" style="background:#fff"></div>
@@ -469,6 +469,7 @@ function openMei(shift,user,html){
   $("meiWho").innerHTML=esc(user.eid)+" · "+(user.nick?esc(user.nick)+" · ":"")+esc(SCHED[shift]||shift)+' <span style="opacity:.6">✎</span>';
   $("meiWho").style.cursor="pointer"; $("meiWho").title="Set your nickname";
   $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-accounts").hidden=true; $("screen-mei").hidden=false;
+  updMeiAdmin();
   // Write the page into a SAME-ORIGIN iframe (inherits the file:// secure context) instead of a blob:
   // URL (opaque origin, NOT secure) — otherwise navigator.mediaDevices is undefined and Quick Screenshot fails.
   var fr=$("meiFrame");
@@ -495,6 +496,7 @@ async function enterMei(user){
   if(!html){ alert("Your schedule isn't included in this file."); return; }
   openMei(shift,user,html);
   CHAT.eid=user.eid; chatPrimed=false; chatToasted={}; chatSeenRead=loadChatSeen();   // ready messaging for this agent
+  myRole=isSuper(user.eid)?"super":myRole;                                            // super-admin role doesn't depend on access.json existing
   loadChatToken().then(function(){ signalChat(); }); pollChat();
   greetUser(user);
   maybePromptNick(user);                     // ask once (after the account exists) to attach a nickname to this EID
@@ -515,7 +517,7 @@ function greetUser(user){
 /* tell the MeiNote page whether messaging is on + unread count (drives its chat bubble) */
 function chatUnreadCount(){ var n=0; Object.keys(chatInbox||{}).forEach(function(th){ if((chatInbox[th].ts||0)>(chatSeenRead[th]||0)) n++; }); return n; }
 function bubbleHidden(){ return lsraw("meinote.portal.chatbubblehidden")==="1"; }
-function signalChat(){ try{ var w=$("meiFrame").contentWindow; if(!w)return; w.postMessage({type:"meinote-chat-available", on:!!CHAT.token, hidden:bubbleHidden(), role:myRole},"*"); w.postMessage({type:"meinote-chat-unread", n:chatUnreadCount()},"*"); }catch(e){} }
+function signalChat(){ try{ updMeiAdmin(); var w=$("meiFrame").contentWindow; if(!w)return; w.postMessage({type:"meinote-chat-available", on:!!CHAT.token, hidden:bubbleHidden(), role:myRole},"*"); w.postMessage({type:"meinote-chat-unread", n:chatUnreadCount()},"*"); }catch(e){} }
 /* account directory in the chat repo, so the admin can see every account created */
 async function publishDirectory(user){
   if(!CFG.chatRaw) return;
@@ -607,6 +609,8 @@ function applyPending(){
   later.onclick=function(){ cleanup(); };                                 // stays pending; applies when they next switch back
 }
 $("meiLogout").onclick=function(){ logout(); };
+$("meiAdmin").onclick=function(){ openAdminFromAgent(); };
+function updMeiAdmin(){ var b=$("meiAdmin"); if(b) b.hidden=!(myRole==="super"||myRole==="mini"); }
 
 function buildAudience(){
   var sel=$("apSendSched"), cur=sel.value;
@@ -767,7 +771,8 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-function isSuper(eid){ return CFG.superAdmins && CFG.superAdmins.indexOf(String(eid))>=0; }
+var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
+function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
 function renderAcc(){
   var all=Object.keys(accWork.users).sort(), box=$("acList");
   var q=($("acSearch").value||"").trim().toLowerCase();
@@ -1040,8 +1045,9 @@ async function openChatLog(eidFilter){
 async function showLogThread(fname, a, b){
   var d=await chatRawJson("t/"+fname); var msgs=(d&&d.messages)||[]; a=a||d.a; b=b||d.b;
   $("clThread").hidden=false;
-  $("clThreadTitle").innerHTML='<span>'+esc(nickOf(a))+' ↔ '+esc(nickOf(b))+'</span>'
-    +'<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sec mini" id="clJoin">Join conversation</button><button type="button" class="btn sec mini danger" id="clDel">Delete conversation</button></div>';
+  $("clThreadTitle").innerHTML='<div style="display:flex;align-items:center;gap:8px"><button type="button" class="btn sec mini" id="clBack">← Conversations</button><span>'+esc(nickOf(a))+' ↔ '+esc(nickOf(b))+'</span></div>'
+    +'<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sec mini" id="clJoin">Join &amp; reply</button><button type="button" class="btn sec mini danger" id="clDel">Delete conversation</button></div>';
+  $("clBack").onclick=function(){ $("clThread").hidden=true; };
   var read=(d&&d.read)||{};
   $("clMsgs").innerHTML=msgs.map(function(m){ var seen=(String(m.from).toLowerCase()===String(a).toLowerCase())?((read[String(b).toLowerCase()]||0)>=m.ts):((read[String(a).toLowerCase()]||0)>=m.ts);
     return '<div class="logmsg"><b>'+esc(nickOf(m.from))+'</b> <i>'+fmtTime(m.ts)+(seen?' · seen':'')+'</i><br>'+esc(m.text)+'</div>'; }).join('');
