@@ -199,7 +199,8 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
     <div class="body"><div class="adm-grid">
       <div>
         <label>Registered / authorized EIDs <span id="acCount" style="color:var(--muted);font-weight:500"></span></label>
-        <input id="acSearch" placeholder="Search EID…" style="margin-bottom:8px">
+        <input id="acSearch" placeholder="Search EID or nickname…" style="margin-bottom:8px">
+        <label class="chk" style="margin:0 0 8px"><input type="checkbox" id="acChatOnly"> Show only accounts with chat active</label>
         <div id="acList" style="max-height:52vh;overflow:auto"></div>
       </div>
       <div>
@@ -299,7 +300,7 @@ var SCREENS=["screen-auth","screen-adminpanel","screen-accounts"];
 function show(id){ SCREENS.forEach(function(s){ $(s).hidden=s!==id; }); $("wrap").hidden=false; $("screen-mei").hidden=true; }
 
 /* ---------- announcement notifications ---------- */
-var pollTimer=null, chatTimer=null, mySchedule=null, annToasts={};
+var pollTimer=null, chatTimer=null, hbTimer=null, mySchedule=null, annToasts={};
 function ping(){ try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.35,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.5);o.start();o.stop(a.currentTime+.52);}catch(e){} }
 function annDismissed(){ try{return JSON.parse(localStorage.getItem("meinote.portal.anndismiss"))||{};}catch(e){return {};} }
 function markDismissed(id){ var d=annDismissed(); d[id]=1; try{localStorage.setItem("meinote.portal.anndismiss",JSON.stringify(d));}catch(e){} }
@@ -344,8 +345,9 @@ function startAnnounce(schedule){
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;}
   poll(); pollTimer=setInterval(function(){ poll(); reconcile(); if(curShift && Date.now()-lastUpdCheck>90000){ lastUpdCheck=Date.now(); checkUpdate(curShift,curUser); } }, 4000);
   pollChat(); chatTimer=setInterval(pollChat, 2000);   // messages feel near-instant
+  if(hbTimer){clearInterval(hbTimer);} hbTimer=setInterval(function(){ if(CHAT.token && curUser) publishDirectory(curUser); }, 300000);   // chat-presence heartbeat for the admin dashboard
 }
-function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
+function stopAnnounce(){ if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;} if(hbTimer){clearInterval(hbTimer);hbTimer=null;} Object.keys(annToasts).forEach(removeAnn); mySchedule=null; }
 
 /* ---------- auth tabs ---------- */
 function tab(which){
@@ -496,7 +498,7 @@ async function publishDirectory(user){
   if(!CFG.chatRaw) return;
   var tok=await loadChatToken(); if(!tok) return;
   var path="accounts/"+(await chatHash("acct:"+user.eid.toLowerCase()))+".json";
-  await chatPutRetry(path, function(o){ o.eid=user.eid; o.nick=(user.nick||o.nick||""); o.schedule=(user.schedule||o.schedule); o.design=(user.design||o.design||"standard"); if(!o.created)o.created=Date.now(); o.last=Date.now(); }, "account");
+  await chatPutRetry(path, function(o){ o.eid=user.eid; o.nick=(user.nick||o.nick||""); o.schedule=(user.schedule||o.schedule); o.design=(user.design||o.design||"standard"); if(!o.created)o.created=Date.now(); o.last=Date.now(); o.chat=true; }, "account");
 }
 function nickPromptedKey(eid){ return "meinote.portal.nickprompted."+String(eid).toLowerCase(); }
 function maybePromptNick(user){
@@ -689,7 +691,7 @@ async function loadDirectory(){
     if(!r.ok) return out;
     var files=await r.json();
     for(var i=0;i<files.length;i++){ var f=files[i]; if(!/\.json$/.test(f.name)) continue; var d=await chatRawJson("accounts/"+f.name);
-      if(d&&d.eid) out[d.eid.toLowerCase()]={eid:d.eid, nick:d.nick||"", schedule:d.schedule||"", design:d.design||"standard", created:d.created, last:d.last, _file:f.name}; }
+      if(d&&d.eid) out[d.eid.toLowerCase()]={eid:d.eid, nick:d.nick||"", schedule:d.schedule||"", design:d.design||"standard", created:d.created, last:d.last, chat:!!d.chat, _file:f.name}; }
   }catch(e){}
   return out;
 }
@@ -711,15 +713,31 @@ async function openAccounts(){
   $("acMode").checked=accWork.mode==="allowlist"; $("acNewDesign").innerHTML=designOptions("standard"); $("acMsg").textContent="";
   renderAcc(); show("screen-accounts");
 }
+function relTime(ts){ if(!ts) return "—"; var s=Math.floor((Date.now()-ts)/1000);
+  if(s<60) return "just now"; var m=Math.floor(s/60); if(m<60) return m+"m ago"; var h=Math.floor(m/60); if(h<24) return h+"h ago"; return Math.floor(h/24)+"d ago"; }
+function chatStatus(k){
+  var d=accDir[k];
+  if(!d || !d.chat) return {on:false, active:false, dot:"#cbd5e1", label:"chat not activated"};
+  var last=d.last||0;
+  if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
+  return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
+}
 function renderAcc(){
   var all=Object.keys(accWork.users).sort(), box=$("acList");
   var q=($("acSearch").value||"").trim().toLowerCase();
-  var keys=q?all.filter(function(k){ var u=accWork.users[k]; return k.indexOf(q)>=0 || (u.nick&&u.nick.toLowerCase().indexOf(q)>=0); }):all;
-  $("acCount").textContent="("+all.length+(all.length===1?" account)":" accounts)");
+  var chatOnly=$("acChatOnly")&&$("acChatOnly").checked;
+  var keys=all.filter(function(k){ var u=accWork.users[k];
+    if(q && !(k.indexOf(q)>=0 || (u.nick&&u.nick.toLowerCase().indexOf(q)>=0))) return false;
+    if(chatOnly && !chatStatus(k).on) return false;
+    return true; });
+  var chatOnN=all.filter(function(k){ return chatStatus(k).on; }).length;
+  var activeN=all.filter(function(k){ return chatStatus(k).active; }).length;
+  $("acCount").textContent="("+all.length+" "+(all.length===1?"account":"accounts")+" · "+chatOnN+" on chat · "+activeN+" active now)";
   if(!all.length){ box.innerHTML='<p class="hint">No accounts yet. Agents show up here once they sign in — or add an EID below.</p>'; return; }
-  if(!keys.length){ box.innerHTML='<p class="hint">No EID or nickname matches that search.</p>'; return; }
-  box.innerHTML=keys.map(function(k){ var u=accWork.users[k];
+  if(!keys.length){ box.innerHTML='<p class="hint">'+(chatOnly?"No accounts with chat active match.":"No EID or nickname matches that search.")+'</p>'; return; }
+  box.innerHTML=keys.map(function(k){ var u=accWork.users[k], st=chatStatus(k);
     return '<div class="acrow" style="flex-wrap:wrap">'
+      +'<span title="'+esc(st.label)+'" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);flex:0 0 auto"><i style="width:9px;height:9px;border-radius:50%;background:'+st.dot+';display:inline-block"></i>'+esc(st.on?(st.active?"chat on":"idle"):"no chat")+'</span>'
       +'<b style="font-size:13px">'+esc(u.eid||k)+'</b>'
       +(u.nick?'<span style="font-size:12px;color:var(--muted)">'+esc(u.nick)+'</span>':'')
       +'<select data-eid="'+esc(k)+'" class="acd" style="flex:1;min-width:90px;padding:6px">'+designOptions(u.design||"standard")+'</select>'
@@ -742,6 +760,7 @@ $("acAdd").onclick=function(){
   $("acNewEid").value=""; renderAcc();
 };
 $("acSearch").addEventListener("input",renderAcc);
+$("acChatOnly").addEventListener("change",renderAcc);
 $("acMode").onchange=function(){ accWork.mode=$("acMode").checked?"allowlist":"open"; };
 $("acBack").onclick=function(){ enterAdmin(); };
 function cleanAccess(a){
