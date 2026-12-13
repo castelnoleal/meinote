@@ -36,16 +36,19 @@ def swap_ramp(text, target):
     return text
 
 # ---------- flower symbols (id kept as meiTulip so CSS + <use> stay unchanged) ----------
-def rose(o,m,d,c):
-    return f'''<symbol id="meiTulip" viewBox="0 0 64 72">
-    <path d="M32 58 C32 48 32 42 32 33" fill="none" stroke="#5f9e6e" stroke-width="3" stroke-linecap="round"/>
-    <path d="M32 48 C24 46 19 40 20 33 C28 35 33 41 32 48 Z" fill="#6fb97e"/>
-    <defs><path id="ro" d="M32 33 C16 32 11 17 21 9 C27 4 37 4 43 9 C53 17 48 32 32 33 Z"/><path id="rm" d="M32 30 C21 29 17 18 24 12 C28 8 36 8 40 12 C47 18 43 29 32 30 Z"/><path id="ri" d="M32 27 C24 26 21 19 26 14 C29 11 35 11 38 14 C43 19 40 26 32 27 Z"/></defs>
-    <use href="#ro" fill="{o}" transform="rotate(0 32 29)"/><use href="#ro" fill="{o}" transform="rotate(51 32 29)"/><use href="#ro" fill="{o}" transform="rotate(102 32 29)"/><use href="#ro" fill="{o}" transform="rotate(153 32 29)"/><use href="#ro" fill="{o}" transform="rotate(204 32 29)"/><use href="#ro" fill="{o}" transform="rotate(255 32 29)"/><use href="#ro" fill="{o}" transform="rotate(306 32 29)"/>
-    <use href="#rm" fill="{m}" transform="rotate(25 32 27)"/><use href="#rm" fill="{m}" transform="rotate(77 32 27)"/><use href="#rm" fill="{m}" transform="rotate(129 32 27)"/><use href="#rm" fill="{m}" transform="rotate(181 32 27)"/><use href="#rm" fill="{m}" transform="rotate(233 32 27)"/><use href="#rm" fill="{m}" transform="rotate(285 32 27)"/><use href="#rm" fill="{m}" transform="rotate(337 32 27)"/>
-    <use href="#ri" fill="{d}" transform="rotate(0 32 24)"/><use href="#ri" fill="{d}" transform="rotate(60 32 24)"/><use href="#ri" fill="{d}" transform="rotate(120 32 24)"/><use href="#ri" fill="{d}" transform="rotate(180 32 24)"/><use href="#ri" fill="{d}" transform="rotate(240 32 24)"/><use href="#ri" fill="{d}" transform="rotate(300 32 24)"/>
-    <circle cx="32" cy="22" r="5.5" fill="{c}"/>
-    <path d="M32 18 C35.5 18 38 20.5 38 24 C38 27.5 34.5 29 31 28 C28.5 27 28 24 29 22" fill="none" stroke="{o}" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>
+def rose(o,m,d,c=None):
+    # Side-angled rose bud (profile), long stem + two leaves like the tulip.
+    # o = light furled centre, m = outer petal folds, d = outer envelope (darkest).
+    return f'''<symbol id="meiTulip" viewBox="0 0 64 96">
+    <path d="M32 92 C32 78 32 66 32 56" fill="none" stroke="#5f9e6e" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M32 74 C21 71 15 61 17 51 C27 54 33 63 32 74 Z" fill="#6fb97e"/>
+    <path d="M32 80 C43 77 49 67 47 57 C38 60 33 69 32 80 Z" fill="#84c98f"/>
+    <path d="M23 54 C25 62 39 62 41 54 C39 58 25 58 23 54 Z" fill="#5f9e6e"/>
+    <path d="M32 56 C19 55 14 40 19 28 C23 19 32 16 32 16 C32 16 41 19 45 28 C50 40 45 55 32 56 Z" fill="{d}"/>
+    <path d="M20 34 C17 26 23 19 31 19 C28 24 27 32 30 40 C26 41 22 39 20 34 Z" fill="{m}"/>
+    <path d="M44 34 C47 26 41 19 33 19 C36 24 37 32 34 40 C38 41 42 39 44 34 Z" fill="{m}"/>
+    <path d="M32 50 C25 48 23 37 28 30 C30 27 34 27 36 30 C41 37 39 48 32 50 Z" fill="{o}"/>
+    <path d="M30 32 C34 34 35 40 32 46" fill="none" stroke="{d}" stroke-width="1.7" stroke-linecap="round" opacity=".55"/>
   </symbol>'''
 
 TULIP = '''<symbol id="meiTulip" viewBox="0 0 64 96">
@@ -81,9 +84,9 @@ FORGETMENOT = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
 
 FLOWERS = {
  "pink":   TULIP,
- "red":    rose("#e2566e","#cc2d49","#b01f3a","#7e1327"),
- "purple": rose("#bd73d8","#9d3fc4","#7e22ce","#581c87"),
- "orange": rose("#f0894a","#e2672a","#c6531d","#9a3d14"),
+ "red":    rose("#e2566e","#cc2d49","#9e132a"),
+ "purple": rose("#bd73d8","#9d3fc4","#6b21a8"),
+ "orange": rose("#f0894a","#e2672a","#9a3412"),
  "amber":  SUNFLOWER,
  "blue":   FORGETMENOT,
 }

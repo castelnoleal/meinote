@@ -170,7 +170,7 @@ html.dark #scheduleTable th,html.dark #scheduleTable td{border-color:#555}
 #meiNextAlarm:hover{text-decoration:underline}
 
 /* History button and panel */
-#meiHistoryBtn{position:fixed;right:22px;bottom:22px;z-index:60;width:52px;height:52px;border-radius:50%!important;color:#fff;font-size:20px;background:linear-gradient(135deg,#0f172a,#db2777);box-shadow:0 10px 25px rgba(15,23,42,.35)}
+#meiHistoryBtn{position:fixed;right:84px;bottom:22px;z-index:60;width:52px;height:52px;border-radius:50%!important;color:#fff;font-size:20px;background:linear-gradient(135deg,#0f172a,#db2777);box-shadow:0 10px 25px rgba(15,23,42,.35)}
 #meiHistoryBtn b{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#dc2626;color:#fff;font:700 11px/20px Inter,sans-serif;padding:0 5px}
 #meiHistory{position:fixed;right:22px;bottom:86px;z-index:60;width:min(400px,calc(100vw - 32px));height:min(620px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 25px 60px rgba(15,23,42,.35);overflow:hidden;display:flex;flex-direction:column}
 #meiHistory.hidden{display:none}
@@ -339,10 +339,10 @@ title="Open US Timezone Map">
 <i class="fas fa-map"></i>
 </button>
 
-<button onclick="toggleHtmlViewer()"
+<button onclick="openFeedbackForm()"
 class="text-blue-200 hover:text-white text-xl"
-title="Open CasTools KB Navigator">
-<i class="fas fa-compass"></i>
+title="Send Feedback (feature ideas, suggestions, problems)">
+<i class="fas fa-comment-dots"></i>
 </button>
 
 <button onclick="toggleCalendar()" class="text-blue-200 hover:text-white text-xl" title="Open Calendar">
@@ -661,9 +661,11 @@ Stop Timer
 <div id="htmlViewerPanel" class="hidden fixed inset-0 bg-black/40 z-[9999] flex items-center justify-center">
 <div class="bg-white dark:bg-slate-800 w-[96%] h-[92%] rounded-xl shadow-2xl overflow-hidden flex flex-col" id="htmlViewerWindow">
 <div class="bg-blue-900 text-white px-4 py-2 flex justify-between items-center">
-<span class="font-semibold">MeiNote Version 5.0 by Castel | Project Empower</span>
-<button onclick="toggleHtmlViewer()" class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded">Close</button>
+<span class="font-semibold">CasTools — KB Navigator</span>
+<span class="flex items-center gap-2"><button type="button" onclick="ctPinCurrent()" class="bg-white/10 hover:bg-white/20 px-3 py-1 rounded text-sm" title="Pin the page you're on for quick access">📌 Pin this page</button>
+<button onclick="toggleHtmlViewer()" class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded">Close</button></span>
 </div>
+<div id="ctPins" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:7px 10px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;font-size:12px;min-height:38px"></div>
 <iframe id="htmlFrame" src="about:blank" style="border:none;width:100%;height:100%;"></iframe>
 </div>
 </div>
@@ -2805,14 +2807,41 @@ async function quickScreenshot() {
         );
 
     } catch (e) {
-
+        // Screen capture is often blocked by workplace browser policy (or cancelled).
+        // Fall back to a permission-free capture of the generated note, which always works.
         console.error(e);
-
-        showToast?.(
-            "❌ Screenshot cancelled",
-            "danger"
-        );
+        noteSnapshot(true);
     }
+}
+/* Permission-free screenshot: render the generated note to a PNG on a canvas. */
+function noteSnapshot(fromFail){
+    var ta=document.getElementById("outputArea");
+    var txt=(ta&&ta.value)||"";
+    if(!txt.trim()){ showToast?.(fromFail?"Screen capture unavailable, and no note to capture yet":"Generate a note first","danger"); return false; }
+    var W=820, pad=28, lh=22, headerH=56, font="15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+    var cv=document.createElement("canvas"), ctx=cv.getContext("2d");
+    ctx.font=font; var maxw=W-pad*2, lines=[];
+    txt.split("\n").forEach(function(raw){
+        if(raw===""){ lines.push(""); return; }
+        var words=raw.split(" "), line="";
+        words.forEach(function(wd){ var t=line?line+" "+wd:wd; if(ctx.measureText(t).width>maxw && line){ lines.push(line); line=wd; } else line=t; });
+        lines.push(line);
+    });
+    cv.width=W; cv.height=headerH+pad*2+Math.max(lines.length,1)*lh;
+    ctx=cv.getContext("2d");
+    ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle="#831843"; ctx.fillRect(0,0,cv.width,headerH);
+    ctx.fillStyle="#ffffff"; ctx.font="700 18px Inter,system-ui,sans-serif"; ctx.textBaseline="middle";
+    ctx.fillText("MeiNote — "+((window.MEINOTE&&MEINOTE.shift)||"")+" · "+new Date().toLocaleString(), pad, headerH/2);
+    ctx.fillStyle="#0f172a"; ctx.font=font; ctx.textBaseline="top";
+    var y=headerH+pad; lines.forEach(function(l){ ctx.fillText(l, pad, y); y+=lh; });
+    try{
+        window.lastScreenshot=cv.toDataURL("image/png");
+        document.getElementById("screenshotPreview").src=window.lastScreenshot;
+        document.getElementById("screenshotTray").style.display="block";
+        showToast?.(fromFail?"📸 Captured your note (screen capture was blocked)":"📸 Note captured","success");
+        return true;
+    }catch(e){ showToast?.("❌ Couldn't capture","danger"); return false; }
 }
 
 async function copyScreenshotToClipboard() {
@@ -7074,6 +7103,86 @@ if(box) box.addEventListener("input", function(){
 
 /* Let the admin page open the login/console */
 window.MeiCast = {login: openLogin, console: openConsole, startShare: startShare, stopShare: stopShare, id: me};
+})();
+</script>
+
+<!-- ===== Help bubble (CasTools), Feedback form, CasTools pins ===== -->
+<script>
+(function(){
+"use strict";
+function post(m){ try{ if(window.parent&&window.parent!==window) window.parent.postMessage(m,"*"); }catch(e){} }
+
+/* ---- Help bubble: lower-right, below the chat bubble, opens CasTools ---- */
+var hs=document.createElement("style");
+hs.textContent="#meiHelpBtn{position:fixed;right:22px;bottom:22px;z-index:61;width:52px;height:52px;border-radius:50%!important;color:#fff;font-size:22px;background:linear-gradient(135deg,#0f766e,#0ea5a3);box-shadow:0 10px 25px rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;border:0;cursor:pointer}#meiHelpBtn:hover{filter:brightness(1.08)}";
+document.head.appendChild(hs);
+var help=document.createElement("button"); help.id="meiHelpBtn"; help.type="button"; help.title="Help & CasTools (knowledge base)";
+help.innerHTML='<i class="fas fa-circle-question"></i>';
+help.addEventListener("click",function(){ try{ toggleHtmlViewer(); }catch(e){} });
+document.body.appendChild(help);
+
+/* ---- CasTools pins: quick links the agent saves inside the KB navigator ---- */
+var PKEY="meinote.castools.pins.v1";
+function pLoad(){ try{ return JSON.parse(localStorage.getItem(PKEY)||"[]"); }catch(e){ return []; } }
+function pSave(a){ try{ localStorage.setItem(PKEY, JSON.stringify(a)); }catch(e){} }
+window.ctNavigate=function(url){ var f=document.getElementById("htmlFrame"); if(f&&url) f.src=url; };
+window.ctRemovePin=function(i){ var a=pLoad(); a.splice(i,1); pSave(a); ctRender(); };
+window.ctPinCurrent=function(){
+  var f=document.getElementById("htmlFrame"); if(!f) return;
+  var url=f.src||""; if(!url||url==="about:blank"){ return; }
+  var label=""; try{ label=(f.contentDocument&&f.contentDocument.title)||""; }catch(e){}
+  if(!label){ try{ label=decodeURIComponent(url.split("/").pop().split("#")[0].replace(/\.html?$/,"").replace(/[-_]/g," ")); }catch(e){ label="Pinned page"; } }
+  try{ var typed=prompt("Name this pin:", label); if(typed===null) return; if(typed.trim()) label=typed.trim(); }catch(e){}
+  var a=pLoad(); if(a.some(function(p){return p.url===url;})){ ctRender(); return; }
+  a.push({label:label.slice(0,42), url:url}); pSave(a); ctRender();
+};
+function ctRender(){
+  var box=document.getElementById("ctPins"); if(!box) return;
+  var a=pLoad(); box.innerHTML="";
+  var tag=document.createElement("span"); tag.textContent="📌 Pinned:"; tag.style.cssText="color:#64748b;font-weight:600"; box.appendChild(tag);
+  if(!a.length){ var h=document.createElement("span"); h.textContent="none yet — open a page and tap “Pin this page”."; h.style.color="#94a3b8"; box.appendChild(h); return; }
+  a.forEach(function(p,i){
+    var chip=document.createElement("span"); chip.style.cssText="display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:3px 6px 3px 10px";
+    var b=document.createElement("button"); b.type="button"; b.textContent=p.label; b.title=p.url; b.style.cssText="border:0;background:none;color:#1e3a8a;font-weight:600;cursor:pointer;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    b.onclick=function(){ ctNavigate(p.url); };
+    var x=document.createElement("button"); x.type="button"; x.textContent="×"; x.title="Remove pin"; x.style.cssText="border:0;background:none;color:#94a3b8;cursor:pointer;font-size:15px;line-height:1";
+    x.onclick=function(ev){ ev.stopPropagation(); ctRemovePin(i); };
+    chip.appendChild(b); chip.appendChild(x); box.appendChild(chip);
+  });
+}
+window.ctRenderPins=ctRender;
+if(document.readyState!=="loading") ctRender(); else document.addEventListener("DOMContentLoaded",ctRender);
+
+/* ---- Feedback form: sends to the admin's dashboard via the portal ---- */
+var fs=document.createElement("style");
+fs.textContent="#meiFbWrap{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;padding:16px}#meiFbWrap.on{display:flex}#meiFbCard{background:#fff;border-radius:16px;width:min(460px,100%);box-shadow:0 30px 70px rgba(0,0,0,.45);overflow:hidden}#meiFbCard h3{margin:0;background:linear-gradient(135deg,#0f172a,#db2777);color:#fff;padding:13px 16px;font-size:15px}#meiFbCard .bd{padding:14px 16px;display:flex;flex-direction:column;gap:10px}#meiFbCard label{font-size:12px;color:#475569;font-weight:600}#meiFbCard select,#meiFbCard textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:8px;font:inherit}#meiFbCard textarea{min-height:110px;resize:vertical}#meiFbCard .row{display:flex;gap:8px;justify-content:flex-end}#meiFbCard button{border:0;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer}#meiFbSend{background:#db2777;color:#fff}#meiFbCancel{background:#e2e8f0;color:#334155}#meiFbStatus{font-size:12px;min-height:16px}";
+document.head.appendChild(fs);
+var wrap=document.createElement("div"); wrap.id="meiFbWrap";
+wrap.innerHTML='<div id="meiFbCard"><h3>Send feedback to the admin</h3><div class="bd">'
+ +'<label>What kind of feedback?</label><select id="meiFbCat"><option value="Feature idea">💡 Feature idea (something you\'d like added)</option><option value="Recommendation">✨ Recommendation / suggestion</option><option value="Problem / fix">🐞 Problem or fix needed</option><option value="General">💬 General</option></select>'
+ +'<label>Your message</label><textarea id="meiFbText" placeholder="Describe the feature, suggestion, or problem…"></textarea>'
+ +'<div id="meiFbStatus"></div>'
+ +'<div class="row"><button id="meiFbCancel" type="button">Cancel</button><button id="meiFbSend" type="button">Send</button></div>'
+ +'</div></div>';
+document.body.appendChild(wrap);
+var fbText=wrap.querySelector("#meiFbText"), fbCat=wrap.querySelector("#meiFbCat"), fbStatus=wrap.querySelector("#meiFbStatus"), fbSend=wrap.querySelector("#meiFbSend");
+function closeFb(){ wrap.classList.remove("on"); }
+window.openFeedbackForm=function(){ fbStatus.textContent=""; fbStatus.style.color="#475569"; fbText.value=""; fbCat.selectedIndex=0; fbSend.disabled=false; fbSend.textContent="Send"; wrap.classList.add("on"); setTimeout(function(){ try{fbText.focus();}catch(e){} },50); };
+wrap.querySelector("#meiFbCancel").onclick=closeFb;
+wrap.addEventListener("mousedown",function(e){ if(e.target===wrap) closeFb(); });
+fbSend.onclick=function(){
+  var txt=(fbText.value||"").trim();
+  if(!txt){ fbStatus.style.color="#b91c1c"; fbStatus.textContent="Please type your feedback first."; return; }
+  if(!(window.parent&&window.parent!==window)){ fbStatus.style.color="#b91c1c"; fbStatus.textContent="Feedback needs the MeiNote portal (open it from your portal file)."; return; }
+  fbSend.disabled=true; fbSend.textContent="Sending…"; fbStatus.style.color="#475569"; fbStatus.textContent="Sending…";
+  post({type:"meinote-feedback", cat:fbCat.value, text:txt});
+  clearTimeout(window.__fbTimer); window.__fbTimer=setTimeout(function(){ if(fbSend.disabled){ fbStatus.style.color="#b91c1c"; fbStatus.textContent="Couldn't confirm — is messaging enabled? Try again."; fbSend.disabled=false; fbSend.textContent="Send"; } }, 9000);
+};
+window.addEventListener("message",function(e){ var d=e&&e.data; if(!d||d.type!=="meinote-feedback-result") return;
+  clearTimeout(window.__fbTimer);
+  if(d.ok){ fbStatus.style.color="#15803d"; fbStatus.textContent="✓ Sent — thank you!"; setTimeout(closeFb, 1100); }
+  else{ fbStatus.style.color="#b91c1c"; fbStatus.textContent="Couldn't send. Ask your admin to enable messaging, then retry."; fbSend.disabled=false; fbSend.textContent="Send"; }
+});
 })();
 </script>
 

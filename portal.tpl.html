@@ -102,7 +102,24 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 .toast .x{position:absolute;top:6px;right:9px;background:none;border:0;color:#94a3b8;font-size:17px;cursor:pointer}
 @keyframes tin{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 /* messages (hidden chat) */
-#chatPanel,#chatLogPanel{position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#chatLogPanel,#fbPanel{position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.fbitem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--soft)}
+.fbitem.done{opacity:.55}
+.fbitem .fbh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.fbcat{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:#e0edff;color:var(--blue2)}
+.fbcat.fix{background:#fee2e2;color:#b91c1c}.fbcat.feature{background:#dcfce7;color:#15803d}.fbcat.reco{background:#fef3c7;color:#92400e}
+.fbitem .fbtxt{font-size:14px;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.fbitem .fbmeta{font-size:11px;color:var(--muted)}
+.fbitem .fba{display:flex;gap:6px;margin-top:8px}
+/* Messages: a medium floating window (not a full-screen overlay), with a people list on the side for quick switching */
+#chatPanel{position:fixed;inset:auto 16px 16px auto;z-index:2147483600;background:none;display:block;padding:0}
+#chatPanel .chatcard{width:min(760px,94vw);height:min(560px,82vh)}
+.chat2{flex-direction:row}
+.chatside{display:flex;flex-direction:column;width:208px;flex:0 0 208px;border-right:1px solid var(--line);min-height:0}
+.chatside .chatconvos{max-height:none;flex:1;border-bottom:0}
+.chatmain{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#chatThreadWrap:not([hidden]) + #chatEmpty{display:none}
+@media(max-width:600px){ #chatPanel{inset:8px} #chatPanel .chatcard{width:auto;height:auto} .chat2{flex-direction:column} .chatside{width:auto;flex:0 0 auto;border-right:0;border-bottom:1px solid var(--line)} .chatside .chatconvos{max-height:30vh} }
 .chatcard{background:#fff;border-radius:18px;width:min(560px,100%);max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.5)}
 .chathead{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--bluedk),var(--blue2));color:#fff;padding:12px 16px}
 .chathead b{font-size:15px;flex:1;letter-spacing:.04em}
@@ -192,7 +209,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
       </div>
 
       <div>
-        <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apChatLog">Message log</button></div>
+        <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apChatLog">Message log</button><button class="btn sec" id="apFeedback">Feedback <span id="apFbCount" style="color:var(--muted);font-weight:500"></span></button></div>
         <div class="rowbtns"><button class="btn sec" id="apMei" hidden>← Back to MeiNote</button><button class="btn sec" id="apLogout">Log out</button></div>
         <details class="settings">
           <summary>Settings</summary>
@@ -250,14 +267,19 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 <div id="chatPanel" hidden>
   <div class="chatcard">
     <div class="chathead"><b>Messages</b><button type="button" class="x" id="chatClose" aria-label="Close">&times;</button></div>
-    <div class="chatbody">
-      <div class="chatnew"><input id="chatNewEid" placeholder="Enter an EID to message…" inputmode="numeric"><button class="btn" id="chatStart">Start</button></div>
-      <div class="chatconvos" id="chatConvos"></div>
-      <div id="chatThreadWrap" hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
-        <div style="padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)" id="chatWith"></div>
-        <div class="chatmsgs" id="chatMsgs"></div>
-        <div class="chatsend"><input id="chatInput" placeholder="Type a message…"><button class="btn" id="chatSendBtn">Send</button></div>
-        <p class="msg err" id="chatMsg" style="padding:0 14px;min-height:0"></p>
+    <div class="chatbody chat2">
+      <div class="chatside">
+        <div class="chatnew"><input id="chatNewEid" placeholder="EID to message…" inputmode="numeric"><button class="btn" id="chatStart">Start</button></div>
+        <div class="chatconvos" id="chatConvos"></div>
+      </div>
+      <div class="chatmain">
+        <div id="chatThreadWrap" hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
+          <div style="padding:8px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)" id="chatWith"></div>
+          <div class="chatmsgs" id="chatMsgs"></div>
+          <div class="chatsend"><input id="chatInput" placeholder="Type a message…"><button class="btn" id="chatSendBtn">Send</button></div>
+          <p class="msg err" id="chatMsg" style="padding:0 14px;min-height:0"></p>
+        </div>
+        <div id="chatEmpty" style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;padding:24px;text-align:center">Pick a conversation on the left, or start one with an EID.</div>
       </div>
     </div>
   </div>
@@ -273,6 +295,16 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
         <div style="padding:8px 14px;font-weight:600;border-bottom:1px solid var(--line)" id="clThreadTitle"></div>
         <div class="chatmsgs" id="clMsgs" style="background:#fff"></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== FEEDBACK (admin only) ===== -->
+<div id="fbPanel" hidden>
+  <div class="chatcard">
+    <div class="chathead"><b>Feedback from agents</b><button type="button" class="x" id="fbClose" aria-label="Close">&times;</button></div>
+    <div class="chatbody">
+      <div id="fbList" style="padding:10px 14px;overflow:auto;max-height:80vh"></div>
     </div>
   </div>
 </div>
@@ -297,7 +329,24 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 var CFG = JSON.parse(document.getElementById("portal-cfg").textContent);
 var MEI = JSON.parse(document.getElementById("portal-mei").textContent);
 var LS_USERS="meinote.portal.users", LS_SESS="meinote.portal.session", LS_CFG="meinote.portal.localcfg", LS_SEEN="meinote.portal.seen";
-var SCHED={openers:"OPENERS · 09:00–18:30",midshift:"MIDSHIFT · 10:00–19:30",closers:"CLOSERS · 11:30–21:00",pink:"MIDSHIFT 💗"};
+var SCHED={openers:"OPENERS · 09:00–18:30",midshift:"MIDSHIFT · 10:00–19:30",closers:"CLOSERS · 11:30–21:00"};
+// A skin (colour/flower) is independent of the schedule. This drives the real shift label + countdown,
+// injected into whichever skin the agent is given, so any skin works on any schedule.
+var SCHEDINFO={
+ openers:{name:"Openers", start:"09:00", end:"18:30", legacy:"index_openers.html"},
+ midshift:{name:"Midshift", start:"10:00", end:"19:30", legacy:"index_midshift.html"},
+ closers:{name:"Closers", start:"11:30", end:"21:00", legacy:"index_closers.html"}
+};
+function schedOf(user){ var s=(user&&user.schedule)||"openers"; return SCHEDINFO[s]?s:"openers"; }
+// Rewrite the skin's built-in MEINOTE config so it shows the agent's actual schedule, not the skin's baked midshift.
+function applySchedule(html,user){
+  var S=SCHEDINFO[schedOf(user)]; if(!S) return html;
+  return html
+    .replace(/shift:\s*"[^"]*"/, 'shift: "'+S.name+'"')
+    .replace(/shiftStart:\s*"[^"]*"/, 'shiftStart: "'+S.start+'"')
+    .replace(/shiftEnd:\s*"[^"]*"/, 'shiftEnd: "'+S.end+'"')
+    .replace(/legacyPage:\s*"[^"]*"/, 'legacyPage: "'+S.legacy+'"');
+}
 
 try{ var lc=JSON.parse(localStorage.getItem(LS_CFG)); if(lc){ for(var k in lc) if(lc[k]!=null) CFG[k]=lc[k]; } }catch(e){}
 
@@ -389,7 +438,7 @@ var VERSIONS={ pink:{label:"Midshift 💗 (pink)", file:"index_openers_ilovechri
 var DESIGNS={standard:"Standard (by schedule)", pink:"Midshift 💗 (pink)"};
 function rebuildDesigns(){
   DESIGNS={standard:"Standard (by schedule)"};
-  Object.keys(VERSIONS).forEach(function(k){ var v=VERSIONS[k]||{}; DESIGNS[k]=v.label||k; if(v.bar) SCHED[k]=v.bar; });
+  Object.keys(VERSIONS).forEach(function(k){ var v=VERSIONS[k]||{}; DESIGNS[k]=v.label||k; });  // skins are pure colour/flower; the schedule label is separate (SCHED/SCHEDINFO)
 }
 function lsVersions(){ try{ var j=JSON.parse(localStorage.getItem("meinote.portal.versions")); return j&&j.designs; }catch(e){ return null; } }
 async function loadVersions(){
@@ -470,8 +519,10 @@ var curBlob=null, curShift=null, curUser=null;
 function decodeEmbedded(shift){ var b64=MEI[shift]; if(!b64)return null; var bin=atob(b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new TextDecoder("utf-8").decode(u); }
 function openMei(shift,user,html){
   curShift=shift; curUser=user;
-  $("meiTitle").textContent="MEINOTE "+(SCHED[shift]||shift).split(" ")[0];
-  $("meiWho").innerHTML=esc(user.eid)+" · "+(user.nick?esc(user.nick)+" · ":"")+esc(SCHED[shift]||shift)+' <span style="opacity:.6">✎</span>';
+  var sch=schedOf(user), label=SCHED[sch]||sch;                       // the real schedule label, independent of the skin
+  html=applySchedule(html,user);                                      // make the skin show this schedule's name + countdown
+  $("meiTitle").textContent="MEINOTE "+label.split(" ")[0];
+  $("meiWho").innerHTML=esc(user.eid)+" · "+(user.nick?esc(user.nick)+" · ":"")+esc(label)+' <span style="opacity:.6">✎</span>';
   $("meiWho").style.cursor="pointer"; $("meiWho").title="Set your nickname";
   $("wrap").hidden=true; $("screen-adminpanel").hidden=true; $("screen-accounts").hidden=true; $("screen-mei").hidden=false;
   updMeiAdmin();
@@ -541,7 +592,7 @@ function setNickname(nick){
   var s=jget(LS_SESS,null); if(!s||!s.eid) return;
   var users=jget(LS_USERS,{}), key=s.eid.toLowerCase(), u=users[key]; if(!u) return;
   u.nick=(nick||"").trim(); users[key]=u; jset(LS_USERS,users); curUser=u;
-  if(curShift) $("meiWho").innerHTML=esc(u.eid)+" · "+(u.nick?esc(u.nick)+" · ":"")+esc(SCHED[curShift]||curShift)+' <span style="opacity:.6">✎</span>';
+  if(curShift){ var _l=SCHED[schedOf(u)]||schedOf(u); $("meiWho").innerHTML=esc(u.eid)+" · "+(u.nick?esc(u.nick)+" · ":"")+esc(_l)+' <span style="opacity:.6">✎</span>'; }
   publishDirectory(u);
 }
 /* keep each agent in step with the admin's access list, automatically */
@@ -631,7 +682,7 @@ function enterAdmin(){
   $("apSendTxt").value=""; $("apSendMsg").textContent="";
   $("apToken").value=lsraw("meinote.portal.ghtoken")||""; $("apRaw").value=CFG.rawBase||""; $("apReg").checked=!!CFG.allowRegister; $("apKey").value=""; $("apChatToken").value=lsraw("meinote.portal.chattoken")||""; $("apMsg").textContent="";
   $("apMei").hidden=!adminFromAgent;
-  show("screen-adminpanel"); loadAnnList();
+  show("screen-adminpanel"); loadAnnList(); refreshFbCount();
   loadVersions().then(buildAudience);
 }
 function logout(msg){
@@ -780,7 +831,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.10-d";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.14-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -1095,6 +1146,8 @@ $("chatSendBtn").onclick=chatSendUI;
 $("chatInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); chatSendUI(); } });
 $("clClose").onclick=function(){ $("chatLogPanel").hidden=true; };
 $("apChatLog").onclick=function(){ openChatLog(); };
+$("apFeedback").onclick=function(){ openFeedback(); };
+$("fbClose").onclick=function(){ $("fbPanel").hidden=true; };
 $("apChatEnable").onclick=async function(){
   var tok=$("apChatToken").value.trim(), m=$("apMsg");
   if(!tok){ m.className="msg err"; m.textContent="Enter the chat passcode first."; return; }
@@ -1113,14 +1166,53 @@ window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return;
   if(d.type==="meinote-open-chat") openChat(d.eid||"");
   else if(d.type==="meinote-open-admin") openAdminFromAgent();
   else if(d.type==="meinote-chat-hide"){ lsSetRaw("meinote.portal.chatbubblehidden", d.hidden?"1":""); signalChat(); }
+  else if(d.type==="meinote-feedback") submitFeedback(d);
 });
+/* ---------- feedback (agent sends -> admin reviews in the dashboard) ---------- */
+async function submitFeedback(d){
+  var tok=await loadChatToken();
+  var ok=false;
+  if(tok){
+    var entry={ id:Date.now()+"-"+Math.random().toString(36).slice(2,7), eid:(curUser&&curUser.eid)||d.eid||"?",
+      nick:(curUser&&curUser.nick)||d.nick||"", cat:(d.cat||"general"), text:String(d.text||"").slice(0,2000), ts:Date.now(), done:false };
+    ok=await chatPutRetry("feedback.json", function(o){ o.items=o.items||[]; o.items.push(entry); if(o.items.length>800)o.items=o.items.slice(-800); }, "feedback");
+  }
+  try{ var w=$("meiFrame").contentWindow; if(w) w.postMessage({type:"meinote-feedback-result", ok:!!ok},"*"); }catch(e){}
+}
+var fbCache=null;
+async function loadFeedback(){ var j=await chatRawJson("feedback.json"); fbCache=(j&&j.items)||[]; return fbCache; }
+async function openFeedback(){ $("fbPanel").hidden=false; $("fbList").innerHTML='<p style="color:var(--muted)">Loading…</p>'; await loadFeedback(); renderFeedback(); }
+function fbCatClass(c){ c=(c||"").toLowerCase(); return c.indexOf("fix")>=0||c.indexOf("problem")>=0||c.indexOf("bug")>=0?"fix":(c.indexOf("feature")>=0?"feature":(c.indexOf("reco")>=0?"reco":"")); }
+function renderFeedback(){
+  var box=$("fbList"), list=(fbCache||[]).slice().sort(function(a,b){ return (a.done-b.done)||(b.ts-a.ts); });
+  if(!list.length){ box.innerHTML='<p style="color:var(--muted)">No feedback yet. Agents can send feedback from the ✎ button in MeiNote.</p>'; return; }
+  box.innerHTML=list.map(function(f){
+    var who=esc(f.nick?f.nick+" ("+f.eid+")":f.eid), when=new Date(f.ts).toLocaleString();
+    return '<div class="fbitem'+(f.done?' done':'')+'">'
+      +'<div class="fbh"><span class="fbcat '+fbCatClass(f.cat)+'">'+esc(f.cat||"general")+'</span><span class="fbmeta"><b>'+who+'</b> · '+esc(when)+'</span></div>'
+      +'<div class="fbtxt">'+esc(f.text)+'</div>'
+      +'<div class="fba"><button type="button" class="btn sec mini" data-fbdone="'+esc(f.id)+'">'+(f.done?"Mark open":"Mark resolved")+'</button>'
+      +'<button type="button" class="btn sec mini danger" data-fbdel="'+esc(f.id)+'">Delete</button></div></div>';
+  }).join('');
+  [].forEach.call(box.querySelectorAll('[data-fbdone]'),function(b){ b.onclick=function(){ toggleFeedback(b.dataset.fbdone); }; });
+  [].forEach.call(box.querySelectorAll('[data-fbdel]'),function(b){ b.onclick=function(){ delFeedback(b.dataset.fbdel); }; });
+}
+async function toggleFeedback(id){
+  (fbCache||[]).forEach(function(f){ if(f.id===id) f.done=!f.done; }); renderFeedback();
+  await chatPutRetry("feedback.json", function(o){ (o.items||[]).forEach(function(f){ if(f.id===id) f.done=!f.done; }); }, "feedback");
+}
+async function delFeedback(id){
+  fbCache=(fbCache||[]).filter(function(f){ return f.id!==id; }); renderFeedback();
+  await chatPutRetry("feedback.json", function(o){ o.items=(o.items||[]).filter(function(f){ return f.id!==id; }); }, "feedback");
+}
+async function refreshFbCount(){ try{ var j=await chatRawJson("feedback.json"); var n=((j&&j.items)||[]).filter(function(f){return !f.done;}).length; var el=$("apFbCount"); if(el) el.textContent=n?("("+n+")"):""; }catch(e){} }
 /* nickname modal */
 $("nickClose").onclick=function(){ $("nickModal").hidden=true; };
 $("nickSave").onclick=function(){ setNickname($("nickInput").value); $("nickModal").hidden=true; };
 $("nickInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("nickSave").click(); } });
 /* click the dark backdrop (outside the card) to close any popup; Esc closes too */
-["chatPanel","chatLogPanel","nickModal"].forEach(function(id){ $(id).addEventListener("mousedown",function(e){ if(e.target===$(id)){ if(id==="chatPanel") closeChat(); else $(id).hidden=true; } }); });
-document.addEventListener("keydown",function(e){ if(e.key==="Escape"){ if(!$("chatPanel").hidden) closeChat(); else if(!$("chatLogPanel").hidden) $("chatLogPanel").hidden=true; else if(!$("nickModal").hidden) $("nickModal").hidden=true; } });
+["chatPanel","chatLogPanel","nickModal","fbPanel"].forEach(function(id){ $(id).addEventListener("mousedown",function(e){ if(e.target===$(id)){ if(id==="chatPanel") closeChat(); else $(id).hidden=true; } }); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"){ if(!$("chatPanel").hidden) closeChat(); else if(!$("chatLogPanel").hidden) $("chatLogPanel").hidden=true; else if(!$("fbPanel").hidden) $("fbPanel").hidden=true; else if(!$("nickModal").hidden) $("nickModal").hidden=true; } });
 
 /* ---------- resume session ---------- */
 (function(){
