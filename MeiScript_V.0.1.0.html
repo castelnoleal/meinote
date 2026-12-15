@@ -51,6 +51,16 @@ h1{font-size:24px;margin:0 0 2px;letter-spacing:-.01em}
 .ib{border:0;background:none;color:var(--muted);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none}
 .ib:hover{background:var(--surface);color:var(--ink)}
 .ib.on{color:var(--star)}
+.tabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 10px;margin:-8px 0 12px;background:var(--canvas);scrollbar-width:thin}
+.tab{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:7px 13px;font:600 13.5px Inter,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap}
+.tab:hover{border-color:var(--accent);color:var(--accent)}
+.tab[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tab .c{opacity:.65;font-weight:500}
+.tab .new{font:700 9.5px Inter,"Segoe UI",sans-serif;letter-spacing:.05em;background:#16a34a;color:#fff;border-radius:999px;padding:1px 6px}
+.newbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#E7F7EE;border:1px solid #BFE6CF;color:#0F5132;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.newbar[hidden]{display:none}
+.newbar button{border:1px solid #9AD3B2;background:#fff;color:#0F5132;border-radius:8px;padding:5px 11px;font:600 13px Inter,"Segoe UI",sans-serif;cursor:pointer}
+.newbar .x{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;padding:0 4px}
 .ta{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink);padding:8px 0;font:inherit;font-size:14.5px;cursor:pointer;text-align:left}
 .ta:hover .lt{color:var(--accent);text-decoration:underline}
 .ta[aria-expanded="true"] .lt{color:var(--accent);font-weight:600}
@@ -79,6 +89,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
       <input id="q" type="search" placeholder="Search scripts, rebuttals, disclosures, contacts" aria-label="Search the knowledge base" autocomplete="off"><kbd>/</kbd></label>
     <button class="tbtn" id="toggleAll" type="button">Collapse all</button>
   </div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Sections"></div>
+  <div class="newbar" id="newbar" hidden></div>
   <h1 id="title">CasTools</h1>
   <p class="sub" id="stats"></p>
   <div id="content"></div>
@@ -589,8 +601,10 @@ var ICONS={CasTools:"🔧",Disclosures:"⚖️",Scripts:"📋",Rebuttals:"🎯",
 /* merge MeiNote text items (talking points, spiels, disclosures, references) into the navigator */
 if(typeof TEXTDATA==="object")Object.keys(TEXTDATA).forEach(function(c){DATA[c]=DATA[c]||{};Object.keys(TEXTDATA[c]).forEach(function(g){DATA[c][g]=(DATA[c][g]||[]).concat(TEXTDATA[c][g]);});});
 (function(){var order=["CasTools","Talking Points","Scripts","Disclosures","Rebuttals","Empathy","References"],o={};order.concat(Object.keys(DATA)).forEach(function(k){if(DATA[k]&&!o[k])o[k]=DATA[k];});DATA=o;})();
-var openTx={};
+var openTx={}, NEWV=["Talking Points","References"], seenNew={};
+function markSeen(v){if(NEWV.indexOf(v)>=0&&!seenNew[v]){seenNew[v]=1;LS.set("meiscript.seenNew",seenNew);}}
 var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+seenNew=LS.get("meiscript.seenNew",{});
 var pins=LS.get("meiscript.pins",[]), recent=LS.get("meiscript.recent",[]), closed=LS.get("meiscript.closed",{});
 var view="CasTools";
 var ALL=[];
@@ -633,6 +647,17 @@ function renderNav(){
         '<button class="nav" data-v="Recent" aria-current="'+(view==="Recent")+'"><span class="ic">🕘</span>Recently opened<span class="ct">'+recent.length+'</span></button><div class="sep"></div>';
   Object.keys(DATA).forEach(function(c){var n=ALL.filter(function(x){return x.cat===c}).length;h+='<button class="nav" data-v="'+c+'" aria-current="'+(view===c)+'"><span class="ic">'+(ICONS[c]||"•")+'</span>'+c+'<span class="ct">'+n+'</span></button>';});
   document.getElementById("nav").innerHTML=h;
+  // visible section tabs across the top
+  var t='<button class="tab" role="tab" data-v="Pinned" aria-selected="'+(view==="Pinned")+'">⭐ Pinned <span class="c">'+pins.length+'</span></button>';
+  Object.keys(DATA).forEach(function(c){var n=ALL.filter(function(x){return x.cat===c}).length;
+    t+='<button class="tab" role="tab" data-v="'+esc(c)+'" aria-selected="'+(view===c&&!document.getElementById("q").value)+'">'+(ICONS[c]||"•")+' '+esc(c)+' <span class="c">'+n+'</span>'+(NEWV.indexOf(c)>=0&&!seenNew[c]?'<span class="new">NEW</span>':'')+'</button>';});
+  var tb=document.getElementById("tabs"); tb.innerHTML=t;
+  var on=tb.querySelector('[aria-selected="true"]'); if(on&&on.scrollIntoView){try{on.scrollIntoView({block:"nearest",inline:"nearest"})}catch(e){}}
+  var unseen=NEWV.filter(function(c){return DATA[c]&&!seenNew[c]}), nb=document.getElementById("newbar");
+  if(unseen.length&&!LS.get("meiscript.newbarDismissed",false)){
+    nb.innerHTML='<span>🆕 <b>New in CasTools:</b> copy-ready talking points, spiels and reference notes.</span>'+unseen.map(function(c){return '<button type="button" data-v="'+esc(c)+'">'+(ICONS[c]||"")+' Open '+esc(c)+'</button>'}).join("")+'<button type="button" class="x" id="nbx" aria-label="Dismiss">×</button>';
+    nb.hidden=false;
+  }else nb.hidden=true;
 }
 function render(){
   var q=document.getElementById("q").value.trim().toLowerCase(), out="", title=view, stats="";
@@ -660,7 +685,12 @@ function render(){
   renderNav();
 }
 function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},1600);}
-document.getElementById("nav").addEventListener("click",function(e){var b=e.target.closest("[data-v]");if(!b)return;view=b.dataset.v;document.getElementById("q").value="";render();});
+function go(v){view=v;markSeen(v);document.getElementById("q").value="";render();window.scrollTo(0,0);}
+document.getElementById("nav").addEventListener("click",function(e){var b=e.target.closest("[data-v]");if(!b)return;go(b.dataset.v);});
+document.getElementById("tabs").addEventListener("click",function(e){var b=e.target.closest("[data-v]");if(b)go(b.dataset.v);});
+document.getElementById("newbar").addEventListener("click",function(e){if(e.target.id==="nbx"){LS.set("meiscript.newbarDismissed",true);render();return;}var b=e.target.closest("[data-v]");if(b)go(b.dataset.v);});
+/* deep link: MeiScript_V.0.1.0.html#Talking%20Points opens that section */
+(function(){var hv=decodeURIComponent((location.hash||"").slice(1));if(hv&&DATA[hv]){view=hv;markSeen(hv);}})();
 document.getElementById("content").addEventListener("click",function(e){
   var g=e.target.closest(".ghead");
   if(g){var s=g.parentNode,id=s.dataset.g;s.classList.toggle("closed");closed[id]=s.classList.contains("closed");g.setAttribute("aria-expanded",!closed[id]);LS.set("meiscript.closed",closed);return;}
