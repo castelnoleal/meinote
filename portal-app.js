@@ -37,6 +37,33 @@ function djb2(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(
 async function sha(s){ if(window.crypto&&crypto.subtle){try{return "s:"+hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));}catch(e){}} return "j:"+djb2(s); }
 async function sha256hex(s){ return hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))); }
 function randSalt(){ return hex(crypto.getRandomValues(new Uint8Array(12)).buffer); }
+/* ---------- cloud sign-in: the same EID + password works on any PC ----------
+   A slow PBKDF2 verifier (never the password) is kept in the agent's account-directory record. */
+var PV_ITER=150000;
+async function pbkdf2hex(pw,saltHex,iter){
+  var key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+  var salt=new Uint8Array(saltHex.match(/../g).map(function(h){return parseInt(h,16);}));
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:salt,iterations:iter||PV_ITER},key,256));
+}
+async function makeVerifier(pw,epoch){ var s=hex(crypto.getRandomValues(new Uint8Array(16)).buffer); return {s:s,i:PV_ITER,h:await pbkdf2hex(pw,s,PV_ITER),e:epoch||0,t:Date.now()}; }
+async function checkVerifier(pv,pw){ try{ return !!(pv&&pv.s&&pv.h) && (await pbkdf2hex(pw,pv.s,pv.i||PV_ITER))===pv.h; }catch(e){ return false; } }
+async function acctPath(eid){ return "accounts/"+(await chatHash("acct:"+String(eid).toLowerCase()))+".json"; }
+async function cloudAccount(eid){                 // the agent's shared account record (null if none / offline)
+  var p=await acctPath(eid), d=await chatRawJson(p);
+  if(!d || !d.pv){ try{ if(await loadChatToken()){ var r=await chatApiGet(p); if(r && !r.error && r.json) d=r.json; } }catch(e){} }  // raw can lag a few minutes
+  return d||null;
+}
+function cloudPvValid(cl,rec){ return !!(cl && cl.pv && cl.pv.h) && (cl.pv.e||0) >= ((rec&&rec.pwepoch)||0); }   // an admin reset makes the old one stale
+async function saveVerifier(user,pw){             // publish the verifier so other PCs can sign in
+  if(!CFG.chatRaw || !window.crypto || !crypto.subtle) return false;
+  try{
+    if(!(await loadChatToken())) return false;
+    var pv=await makeVerifier(pw,user.pwepoch||0);
+    var ok=await chatPutRetry(await acctPath(user.eid), function(o){ o.eid=user.eid; o.nick=(user.nick||o.nick||""); o.schedule=(user.schedule||o.schedule); o.design=(user.design||o.design||"standard"); if(!o.created)o.created=user.created||Date.now(); o.last=Date.now(); o.chat=true; o.pv=pv; }, "account");
+    if(ok){ var users=jget(LS_USERS,{}), k=user.eid.toLowerCase(); if(users[k]){ users[k].pvSynced=true; jset(LS_USERS,users); } }
+    return ok;
+  }catch(e){ return false; }
+}
 function lsraw(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSetRaw(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}}
 function b64enc(str){var u=new TextEncoder().encode(str),s="";for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
@@ -159,8 +186,12 @@ $("btnReg").onclick=async function(){
   var acc=await loadAccess(), rec=acc&&acc.users[key];
   if(acc && acc.mode==="allowlist" && !rec){ m.className="msg err"; m.textContent="Your EID isn't authorized yet. Ask your admin to add it."; return; }
   if(!acc && !CFG.allowRegister){ m.className="msg err"; m.textContent="New sign-ups are turned off."; return; }
-  var design=(rec&&rec.design)||"standard", pwepoch=(rec&&rec.pwepoch)||0, salt=randSalt();
-  users[key]={eid:eid, nick:"", schedule:sched, design:design, pwepoch:pwepoch, salt:salt, hash:await sha(salt+"|"+pw), created:Date.now()}; jset(LS_USERS,users);
+  var cl=null; try{ cl=await cloudAccount(eid); }catch(e){}
+  if(cloudPvValid(cl,rec)){ m.className="msg err"; m.textContent="This EID already has an account. Use Log in with your existing password (it works on any PC), or ask your admin to reset it."; $("liEid").value=eid; return; }
+  var design=(rec&&rec.design)||(cl&&cl.design)||"standard", pwepoch=(rec&&rec.pwepoch)||0, salt=randSalt();
+  users[key]={eid:eid, nick:(cl&&cl.nick)||"", schedule:sched, design:design, pwepoch:pwepoch, salt:salt, hash:await sha(salt+"|"+pw), created:Date.now()}; jset(LS_USERS,users);
+  m.textContent="Saving your account…";
+  await saveVerifier(users[key],pw);          // so this EID + password also works on other PCs
   jset(LS_SESS,{eid:eid}); m.textContent=""; enterMei(users[key]);
 };
 
@@ -168,7 +199,29 @@ $("btnReg").onclick=async function(){
 $("btnLogin").onclick=async function(){
   var eid=$("liEid").value.trim(), pw=$("liPw").value, m=$("liMsg"); m.className="msg";
   var key=eid.toLowerCase(), users=jget(LS_USERS,{}), u=users[key];
-  if(!u){ m.className="msg err"; m.textContent="No account for that EID on this computer. Create one first."; return; }
+  if(!eid){ m.className="msg err"; m.textContent="Enter your EID."; return; }
+  if(!u){
+    // Not on this PC yet: sign in with the account saved in the shared directory.
+    m.textContent="Looking up your account…";
+    var acc0=await loadAccess(), rec0=acc0&&acc0.users[key], cl=null;
+    try{ cl=await cloudAccount(eid); }catch(e){}
+    if(acc0 && acc0.mode==="allowlist" && !rec0){ m.className="msg err"; m.textContent="Your EID isn't authorized yet. Ask your admin to add it."; return; }
+    if(cloudPvValid(cl,rec0)){
+      if(!(await checkVerifier(cl.pv,pw))){ m.className="msg err"; m.textContent="Wrong password."; return; }
+      var salt0=randSalt();
+      u={eid:cl.eid||eid, nick:cl.nick||"", schedule:cl.schedule||"openers", design:(rec0&&rec0.design)||cl.design||"standard",
+         pwepoch:(rec0&&rec0.pwepoch)||0, salt:salt0, hash:await sha(salt0+"|"+pw), created:cl.created||Date.now(), pvSynced:true};
+      users[key]=u; jset(LS_USERS,users); m.textContent="";
+    } else {
+      // No password saved online yet (older account, or reset by admin): set it up once on this PC.
+      $("rgEid").value=eid; if(cl&&cl.schedule&&SCHEDINFO[cl.schedule]) $("rgSched").value=cl.schedule;
+      if(pw){ $("rgPw").value=pw; $("rgPw2").value=""; }
+      tab("reg"); var rm=$("rgMsg"); rm.className="msg";
+      rm.textContent=(rec0||cl)?"First sign-in on this computer: confirm your schedule and password once — after this, your EID and password work on every PC."
+                               :"No account found for this EID yet — create it here. It will work on every PC.";
+      return;
+    }
+  }
   var acc=await loadAccess();
   if(acc){
     if(isRevoked(acc,key,u)){ delete users[key]; jset(LS_USERS,users); m.className="msg err"; m.textContent="Your access was removed. Create a new account to sign back in."; $("rgEid").value=eid; tab("reg"); return; }
@@ -180,6 +233,7 @@ $("btnLogin").onclick=async function(){
     }
   }
   if(await sha(u.salt+"|"+pw)!==u.hash){ m.className="msg err"; m.textContent="Wrong password."; return; }
+  if(!u.pvSynced) saveVerifier(u,pw);         // older account: back up its sign-in so it works on other PCs too
   jset(LS_SESS,{eid:u.eid}); enterMei(u);
 };
 $("liPw").addEventListener("keydown",function(e){if(e.key==="Enter")$("btnLogin").click();});
@@ -460,7 +514,7 @@ $("apExport").onclick=function(){ applyAdminFields(function(){
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
 var accWork=null, accDir={}, accDelDirs=[], acReadonly=false, adminFromAgent=false, myRole=null;
 function designOptions(sel){ return Object.keys(DESIGNS).map(function(k){ return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(DESIGNS[k])+'</option>'; }).join(''); }
-var nickMap={};
+var nickMap={}, dirPv={};
 async function loadDirectory(){
   var out={}; await loadChatToken(); var auth=chatAuth(); if(!auth||!CFG.chatApi) return out;
   try{
@@ -468,7 +522,7 @@ async function loadDirectory(){
     if(!r.ok) return out;
     var files=(await r.json()).filter(function(f){ return /\.json$/.test(f.name); });
     var reads=await Promise.all(files.map(function(f){ return chatRawJson("accounts/"+f.name).then(function(d){ return {f:f,d:d}; }); }));   // parallel, not one-by-one
-    reads.forEach(function(x){ var d=x.d; if(d&&d.eid){ var k=d.eid.toLowerCase(); out[k]={eid:d.eid, nick:d.nick||"", schedule:d.schedule||"", design:d.design||"standard", created:d.created, last:d.last, chat:!!d.chat, _file:x.f.name}; nickMap[k]=d.nick||""; } });
+    reads.forEach(function(x){ var d=x.d; if(d&&d.eid){ var k=d.eid.toLowerCase(); out[k]={eid:d.eid, nick:d.nick||"", schedule:d.schedule||"", design:d.design||"standard", created:d.created, last:d.last, chat:!!d.chat, _file:x.f.name}; nickMap[k]=d.nick||""; dirPv[k]=!!(d.pv&&d.pv.h); } });
   }catch(e){}
   return out;
 }
@@ -510,7 +564,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.14-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.16-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -530,6 +584,7 @@ function renderAcc(){
   box.innerHTML=keys.map(function(k){ var u=accWork.users[k], st=chatStatus(k);
     var revd = accWork.revoked && accWork.revoked[k];
     var role = isSuper(u.eid)?'<span class="acc-role super">Admin</span>':((accWork.admins&&accWork.admins[k])?'<span class="acc-role">Team admin</span>':'');
+    role += dirPv[k] ? '<span class="acc-role" style="background:#dcfce7;color:#15803d" title="Can sign in on any computer">☁ any PC</span>' : '<span class="acc-role" style="background:#f1f5f9;color:#64748b" title="Not backed up yet — it saves the next time they log in with their password">this PC only</span>';
     var head='<div class="acc-h"><i class="acc-dot" title="'+esc(revd?"blocked — restore to let them back in":st.label)+'" style="background:'+(revd?'#ef4444':st.dot)+'"></i>'
       +'<span class="acc-eid">'+esc(u.eid||k)+'</span>'
       +(u.nick?'<span class="acc-nick">'+esc(u.nick)+'</span>':'')
