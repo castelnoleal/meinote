@@ -104,6 +104,9 @@ EGG = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
     '</symbol>')
 
 # Skin-specific style layers (added just before </head>)
+EGG_PINK = (EGG.replace("#f3d27a","#f9b8d3").replace("#fff4c9","#ffe8f2").replace("#e5a91a","#ec4f96")
+            .replace("#f6b73c","#f9a8d4").replace("#d98a0b","#db2777"))
+
 EXTRA_CSS = {
  "yellow": """<style id="mei-skin-butter">
 /* Butter Dino skin: chunky, bouncy, butter-yellow UI */
@@ -127,6 +130,18 @@ body{font-family:"Nunito","Quicksand","Varela Round","Segoe UI Rounded","Arial R
 .dark body,.dark #meiRight{background:#1f1606!important}
 </style>""",
 }
+EXTRA_CSS["strawberry"] = (EXTRA_CSS["yellow"]
+    .replace('id="mei-skin-butter"','id="mei-skin-strawberry"').replace("Butter Dino skin: chunky, bouncy, butter-yellow UI","Strawberry Dino skin: chunky, bouncy, pink UI")
+    .replace("--bd-ink:#4a3200;--bd-edge:#b7791f;--bd-cream:#fffbea;--bd-soft:#fff3c4","--bd-ink:#5b0f33;--bd-edge:#c0266d;--bd-cream:#fff5f9;--bd-soft:#ffe4ef")
+    .replace("background:#fff3c4!important","background:#ffe4ef!important")
+    .replace("border:2px solid #f9dc7a!important;background:#fffdf3!important","border:2px solid #f9b8d3!important;background:#fffafc!important")
+    .replace("border-color:#eab308!important;box-shadow:0 0 0 4px rgba(250,204,21,.35)!important","border-color:#ec4899!important;box-shadow:0 0 0 4px rgba(244,114,182,.35)!important")
+    .replace("rgba(183,121,31,.25)","rgba(192,38,109,.25)").replace("rgba(183,121,31,.35)","rgba(192,38,109,.35)")
+    .replace("#meiGenerate{background:linear-gradient(180deg,#fde047,#facc15)!important;color:var(--bd-ink)!important","#meiGenerate{background:linear-gradient(180deg,#f9a8d4,#f472b6)!important;color:#fff!important;text-shadow:0 1px 0 rgba(157,23,77,.35)")
+    .replace("#meiHeader{background:linear-gradient(135deg,#a16207,#d97706 45%,#eab308)!important;box-shadow:inset 0 -6px 0 rgba(120,53,15,.18)}","#meiHeader{background:linear-gradient(135deg,#9d174d,#db2777 45%,#f472b6)!important;box-shadow:inset 0 -6px 0 rgba(131,24,67,.2)}")
+    .replace("background:linear-gradient(180deg,#fde047,#f59e0b)!important;color:var(--bd-ink)!important","background:linear-gradient(180deg,#f9a8d4,#ec4899)!important;color:#fff!important")
+    .replace("border:2px dashed #f6c94c","border:2px dashed #f472b6").replace(".mei-section{color:#a16207!important}",".mei-section{color:#be185d!important}")
+    .replace("::selection{background:#fde047}","::selection{background:#fbcfe8}").replace("background:#1f1606!important","background:#1f0a14!important"))
 
 FLOWERS = {
  "pink":   TULIP,
@@ -135,6 +150,7 @@ FLOWERS = {
  "orange": rose("#f0894a","#d9631f","#7a2c0c"),
  "amber":  SUNFLOWER,
  "yellow": EGG,
+ "strawberry": EGG_PINK,
  "blue":   FORGETMENOT,
 }
 
@@ -180,10 +196,11 @@ OUT = {  # theme -> output filename
  "amber":"index_openers_sunflower.html",
  "blue":"index_openers_bluebell.html",
  "yellow":"index_openers_butterdino.html",
+ "strawberry":"index_openers_strawberrydino.html",
 }
 for theme,fname in OUT.items():
     t = BASE[:CONTAINER_SPAN[0]] + flower_block(theme) + BASE[CONTAINER_SPAN[1]:]
-    t = swap_ramp(t, theme)      # identity for pink
+    t = swap_ramp(t, {"strawberry":"pink"}.get(theme, theme))      # identity for pink (and the pink playful skin)
     t = css_bigger(t)
     if theme in EXTRA_CSS:
         k = t.index("</head>"); t = t[:k] + EXTRA_CSS[theme] + "\n" + t[k:]
