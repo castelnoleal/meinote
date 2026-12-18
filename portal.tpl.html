@@ -108,6 +108,14 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
 #chatEmojiPop .et button{border:0;background:none;font-size:17px;padding:3px 6px;border-radius:7px;cursor:pointer}#chatEmojiPop .et button.on{background:var(--soft)}
 #chatEmojiPop .eg{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:190px;overflow:auto}
 #chatEmojiPop .eg button{border:0;background:none;font-size:21px;padding:4px 0;border-radius:8px;cursor:pointer}#chatEmojiPop .eg button:hover{background:var(--soft)}
+.bgv{color:var(--muted);font-weight:500;margin-left:4px}
+#screen-bg input[type=range]{width:100%;accent-color:var(--blue2)}
+.bgprev{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:#f8fafc;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(15,23,42,.04)}
+.bgprev .pv-h{position:absolute;left:0;right:0;top:0;height:15%;background:linear-gradient(135deg,#0f172a,#2563eb)}
+.bgprev .pv-l{position:absolute;left:4%;top:21%;width:52%;bottom:6%;display:flex;flex-direction:column;gap:6%}
+.bgprev .pv-r{position:absolute;right:4%;top:21%;width:34%;bottom:6%;display:flex;flex-direction:column;gap:6%}
+.bgprev i{display:block;height:9%;border-radius:6px;background:#e2e8f0}.bgprev i.tall{flex:1}.bgprev b{display:block;height:9%;border-radius:6px;background:#2563eb}
+.bglayer{position:absolute;inset:0;pointer-events:none;background-repeat:no-repeat}
 #chatLogPanel,#fbPanel{position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .fbitem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--soft)}
 .fbitem.done{opacity:.55}
@@ -217,7 +225,7 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
       </div>
 
       <div>
-        <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apChatLog">Message log</button><button class="btn sec" id="apFeedback">Feedback <span id="apFbCount" style="color:var(--muted);font-weight:500"></span></button></div>
+        <div class="rowbtns"><button class="btn" id="apAccounts">Accounts &amp; access</button><button class="btn sec" id="apChatLog">Message log</button><button class="btn sec" id="apFeedback">Feedback <span id="apFbCount" style="color:var(--muted);font-weight:500"></span></button><button class="btn sec" id="apBg">Backgrounds</button></div>
         <div class="rowbtns"><button class="btn sec" id="apMei" hidden>← Back to MeiNote</button><button class="btn sec" id="apLogout">Log out</button></div>
         <details class="settings">
           <summary>Settings</summary>
@@ -257,6 +265,38 @@ input:focus,select:focus{outline:none;box-shadow:0 0 0 4px rgba(37,99,235,.18)}
         <div class="rowbtns"><button class="btn grn" id="acSave">Save</button><button class="btn sec" id="acBack">← Back</button></div>
         <p class="msg" id="acMsg"></p>
         <p class="hint" id="acHint">Reset sends that agent to “create a new password” next login. Changes reach agents on their own within seconds.</p>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="card adm admwide" id="screen-bg" hidden>
+    <div class="top"><h1><b>Mei</b>Note · Backgrounds</h1><p>Put a soft, see-through picture over any MeiNote design</p></div>
+    <div class="body"><div class="adm-grid">
+      <div>
+        <label for="bgTarget">Design</label>
+        <select id="bgTarget"></select>
+        <p class="hint" style="margin-top:4px">“All designs” is used unless a design has its own background.</p>
+        <label for="bgFile" style="margin-top:10px">Picture</label>
+        <input type="file" id="bgFile" accept="image/*">
+        <p class="hint" id="bgFileInfo">No picture set for this design.</p>
+        <label for="bgOp" style="margin-top:10px">Picture strength <span id="bgOpV" class="bgv"></span> <span class="bgv">(low = faint, high = solid)</span></label>
+        <input type="range" id="bgOp" min="3" max="100" step="1">
+        <label for="bgZoom">Zoom <span id="bgZoomV" class="bgv"></span></label>
+        <input type="range" id="bgZoom" min="20" max="300" step="1">
+        <label for="bgX">Left ↔ right <span id="bgXV" class="bgv"></span></label>
+        <input type="range" id="bgX" min="0" max="100" step="1">
+        <label for="bgY">Up ↕ down <span id="bgYV" class="bgv"></span></label>
+        <input type="range" id="bgY" min="0" max="100" step="1">
+        <label for="bgFit">Fit</label>
+        <select id="bgFit"><option value="cover">Fill the screen</option><option value="contain">Show the whole picture</option><option value="tile">Repeat as a pattern</option></select>
+        <label class="chk"><input type="checkbox" id="bgHideFlowers"> Hide the design's drifting flowers</label>
+      </div>
+      <div>
+        <label>Preview</label>
+        <div id="bgPreview" class="bgprev"><div class="pv-h"></div><div class="pv-l"><i></i><i></i><i></i><b></b></div><div class="pv-r"><i></i><i class="tall"></i></div><div id="bgPrevLayer" class="bglayer"></div></div>
+        <div class="rowbtns"><button class="btn grn" id="bgSave">Save</button><button class="btn sec" id="bgReset">Reset position</button><button class="btn sec" id="bgRemove">Remove</button><button class="btn sec" id="bgBack">← Back</button></div>
+        <p class="msg" id="bgMsg"></p>
+        <p class="hint">Agents see it the next time MeiNote refreshes (within a couple of minutes, or when they reopen). The picture never blocks clicks. Only use pictures you have the rights to share.</p>
       </div>
     </div></div>
   </div>
@@ -410,7 +450,7 @@ function b64enc(str){var u=new TextEncoder().encode(str),s="";for(var i=0;i<u.le
 function b64dec(b){var s=atob((b||"").replace(/\s+/g,"")),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new TextDecoder("utf-8").decode(u);}
 
 /* ---------- screens ---------- */
-var SCREENS=["screen-auth","screen-adminpanel","screen-accounts"];
+var SCREENS=["screen-auth","screen-adminpanel","screen-accounts","screen-bg"];
 function show(id){ SCREENS.forEach(function(s){ $(s).hidden=s!==id; }); $("wrap").hidden=false; $("screen-mei").hidden=true; }
 
 /* ---------- announcement notifications ---------- */
@@ -458,7 +498,7 @@ function startAnnounce(schedule){
   mySchedule=schedule;
   try{ if(window.Notification&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
   if(pollTimer){clearInterval(pollTimer);pollTimer=null;} if(chatTimer){clearInterval(chatTimer);chatTimer=null;}
-  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); if(curShift && Date.now()-lastUpdCheck>90000){ lastUpdCheck=Date.now(); checkUpdate(curShift,curUser); } }, 4000);
+  poll(); pollTimer=setInterval(function(){ poll(); reconcile(); if(curShift && Date.now()-lastUpdCheck>90000){ lastUpdCheck=Date.now(); checkUpdate(curShift,curUser); refreshBackground(); } }, 4000);
   pollChat(); chatTimer=setInterval(pollChat, 2000);   // messages feel near-instant
   if(hbTimer){clearInterval(hbTimer);} hbTimer=setInterval(function(){ if(CHAT.token && curUser){ publishDirectory(curUser); retryPendingVerifier(curUser); } }, 300000);   // chat-presence heartbeat for the admin dashboard
 }
@@ -630,6 +670,7 @@ function openMei(shift,user,html){
   try{ fr.removeAttribute("src"); var d=fr.contentWindow.document; d.open(); d.write(html); d.close(); }
   catch(e){ if(curBlob){try{URL.revokeObjectURL(curBlob);}catch(_){}} curBlob=URL.createObjectURL(new Blob([html],{type:"text/html"})); fr.src=curBlob; }
   setTimeout(signalChat, 400);
+  bgAppliedSig=""; setTimeout(function(){ (bgConf?Promise.resolve():loadBackgrounds(false)).then(applyBackground); }, 450);   // admin-set background picture
 }
 $("meiWho").onclick=function(){ if(!curUser)return; $("nickInput").value=curUser.nick||""; $("nickModal").hidden=false; $("nickInput").focus(); };
 /* ---- offline cache of the latest pulled copy (IndexedDB) ---- */
@@ -930,7 +971,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.19-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.19-b";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -1278,6 +1319,7 @@ $("chatInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.pr
 $("clClose").onclick=function(){ $("chatLogPanel").hidden=true; };
 $("apChatLog").onclick=function(){ openChatLog(); };
 $("apFeedback").onclick=function(){ openFeedback(); };
+$("apBg").onclick=function(){ openBackgrounds(); };
 $("fbClose").onclick=function(){ $("fbPanel").hidden=true; };
 $("apChatEnable").onclick=async function(){
   var tok=$("apChatToken").value.trim(), m=$("apMsg");
@@ -1300,6 +1342,116 @@ window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return;
   else if(d.type==="meinote-feedback") submitFeedback(d);
   else if(d.type==="meinote-games"){ try{ gOpen(d.view==="leaderboard"?"leaderboard":"lobby", d.game||""); }catch(x){} }
 });
+/* ---------- backgrounds: a see-through picture over any design (admin sets it, agents see it) ---------- */
+var REPO_RAW=(CFG.versionsRaw||"").replace(/versions\.json(\?.*)?$/,""), REPO_API=(CFG.versionsApi||"").replace(/versions\.json$/,"");
+var BG_DEF={op:18, zoom:100, x:50, y:50, fit:"cover", hideFlowers:false};
+var bgConf=null, bgWork=null, bgPending={}, bgAppliedSig="";
+async function loadBackgrounds(fresh){
+  var j=null;
+  if(fresh && ghAuth()){ try{ var g=await fetch(REPO_API+"backgrounds.json?ref="+encodeURIComponent(CFG.announceBranch||"main"),{headers:ghAuth(),cache:"no-store"}); if(g.ok){ var x=await g.json(); j=JSON.parse(b64dec(x.content)); } }catch(e){} }
+  if(!j){ try{ var r=await tfetch(REPO_RAW+"backgrounds.json?_="+Date.now(),{cache:"no-store"},8000); if(r.ok) j=await r.json(); }catch(e){} }
+  if(!j){ j=jget("meinote.portal.bgconf",null); } else jset("meinote.portal.bgconf",j);
+  bgConf=(j&&j.designs)?j:{designs:{}}; return bgConf;
+}
+function bgFor(designKey){ var d=(bgConf&&bgConf.designs)||{}; return d[designKey]||d["*"]||null; }
+function bgCss(c,src){                     // the layer's look, shared by the preview and MeiNote
+  var size=c.fit==="contain"?"contain":(c.fit==="tile"?(Math.max(40,Math.round(320*c.zoom/100))+"px auto"):"cover");
+  var scale=c.fit==="tile"?1:c.zoom/100;
+  return "background-image:url('"+src+"');background-size:"+size+";background-repeat:"+(c.fit==="tile"?"repeat":"no-repeat")+";background-position:"+c.x+"% "+c.y+"%;"+
+         "opacity:"+(c.op/100)+";transform:scale("+scale+");transform-origin:"+c.x+"% "+c.y+"%;";
+}
+async function bgImageSrc(path){          // cached copy first (instant + works offline), else the live file
+  if(!path) return "";
+  var cache=jget("meinote.portal.bgimg",{}); if(cache[path]) return cache[path];
+  var url=REPO_RAW+path;
+  try{ var r=await tfetch(url,{cache:"force-cache"},12000); if(r.ok){ var bl=await r.blob(); var data=await new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){ res(fr.result); }; fr.readAsDataURL(bl); });
+    if(String(data).length<1800000){ cache={}; cache[path]=data; jset("meinote.portal.bgimg",cache); } return data; } }catch(e){}
+  return url;
+}
+async function applyBackground(){         // into the agent's MeiNote frame
+  try{
+    if(!curUser) return; var c=bgFor((curUser.design)||"standard");
+    var d=$("meiFrame").contentWindow&&$("meiFrame").contentWindow.document; if(!d||!d.body) return;
+    var sig=JSON.stringify(c||null); 
+    var old=d.getElementById("meiBgLayer"), st=d.getElementById("meiBgStyle");
+    if(!c||!c.img){ if(old) old.remove(); if(st) st.remove(); bgAppliedSig=sig; return; }
+    var src=await bgImageSrc(c.img); c=Object.assign({},BG_DEF,c);
+    if(!st){ st=d.createElement("style"); st.id="meiBgStyle"; d.head.appendChild(st); }
+    st.textContent="#meiBgLayer{position:fixed;inset:0;z-index:45;pointer-events:none;"+bgCss(c,src)+"}"+(c.hideFlowers?".mei-tulips{display:none!important}":"");
+    if(!old){ old=d.createElement("div"); old.id="meiBgLayer"; old.setAttribute("aria-hidden","true"); d.body.appendChild(old); }
+    bgAppliedSig=sig;
+  }catch(e){}
+}
+async function refreshBackground(){ await loadBackgrounds(false); var c=bgFor((curUser&&curUser.design)||"standard"); if(JSON.stringify(c||null)!==bgAppliedSig) applyBackground(); }
+
+/* admin screen */
+function bgTargets(){ var o=[["*","All designs (default)"],["standard","Standard (by schedule)"]]; Object.keys(DESIGNS).forEach(function(k){ if(k!=="standard") o.push([k,DESIGNS[k]]); }); return o; }
+async function openBackgrounds(){
+  show("screen-bg"); $("bgMsg").className="msg"; $("bgMsg").textContent="Loading…";
+  await loadVersions(); await loadBackgrounds(true);
+  bgWork=JSON.parse(JSON.stringify(bgConf)); bgPending={};
+  var sel=$("bgTarget"), cur=sel.value||"*"; sel.innerHTML=bgTargets().map(function(t){ return '<option value="'+esc(t[0])+'">'+esc(t[1])+((bgWork.designs[t[0]]||{}).img?" 🖼️":"")+'</option>'; }).join(""); sel.value=cur;
+  $("bgMsg").textContent=""; bgLoadForm();
+}
+function bgCurrent(){ var k=$("bgTarget").value; return bgWork.designs[k]=bgWork.designs[k]||Object.assign({},BG_DEF); }
+function bgLoadForm(){
+  var k=$("bgTarget").value, c=Object.assign({},BG_DEF,bgWork.designs[k]||{});
+  $("bgOp").value=c.op; $("bgZoom").value=c.zoom; $("bgX").value=c.x; $("bgY").value=c.y; $("bgFit").value=c.fit; $("bgHideFlowers").checked=!!c.hideFlowers; $("bgFile").value="";
+  var has=bgPending[k]||(bgWork.designs[k]||{}).img;
+  $("bgFileInfo").textContent=bgPending[k]?"New picture ready — press Save.":(has?"Picture set. Choose another file to replace it.":(k!=="*"&&(bgWork.designs["*"]||{}).img?"Uses the “All designs” picture unless you choose one here.":"No picture set for this design."));
+  bgPreview();
+}
+function bgReadForm(){ var c=bgCurrent(); c.op=+$("bgOp").value; c.zoom=+$("bgZoom").value; c.x=+$("bgX").value; c.y=+$("bgY").value; c.fit=$("bgFit").value; c.hideFlowers=$("bgHideFlowers").checked; bgPreview(); }
+async function bgPreview(){
+  var k=$("bgTarget").value, c=Object.assign({},BG_DEF,bgWork.designs[k]||{}), lay=$("bgPrevLayer");
+  $("bgOpV").textContent=c.op+"%"; $("bgZoomV").textContent=c.zoom+"%"; $("bgXV").textContent=c.x+"%"; $("bgYV").textContent=c.y+"%";
+  var src=(bgPending[k]&&bgPending[k].data)||((bgWork.designs[k]||{}).img?await bgImageSrc(bgWork.designs[k].img):"");
+  if(!src&&k!=="*"&&(bgWork.designs["*"]||{}).img){ c=Object.assign({},BG_DEF,bgWork.designs["*"]); src=await bgImageSrc(c.img); }
+  lay.style.cssText=src?bgCss(c,src):"";
+}
+function bgShrink(file){                  // resize in the browser so agents download a light file
+  return new Promise(function(res,rej){
+    var fr=new FileReader(); fr.onerror=rej; fr.onload=function(){ var img=new Image(); img.onerror=rej; img.onload=function(){
+      var max=1920, w=img.naturalWidth, h=img.naturalHeight, s=Math.min(1,max/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
+      var cv=document.createElement("canvas"); cv.width=w; cv.height=h; var cx=cv.getContext("2d"); cx.drawImage(img,0,0,w,h);
+      var png=/png|gif|webp/i.test(file.type), data=cv.toDataURL(png?"image/png":"image/jpeg",.86);
+      if(png && data.length>900000) data=cv.toDataURL("image/jpeg",.86), png=false;     // big transparent images become JPEG
+      res({data:data, ext:png?"png":"jpg", w:w, h:h}); }; img.src=fr.result; }; fr.readAsDataURL(file); });
+}
+async function ghPutFile(path,b64,msg){
+  var auth=ghAuth(); if(!auth) return {ok:false,err:"Enter your passcode in Settings first."};
+  var sha=null; try{ var g=await fetch(REPO_API+path+"?ref="+encodeURIComponent(CFG.announceBranch||"main"),{headers:auth,cache:"no-store"}); if(g.ok) sha=(await g.json()).sha; }catch(e){}
+  var body={message:msg, content:b64, branch:CFG.announceBranch||"main"}; if(sha) body.sha=sha;
+  try{ var put=await fetch(REPO_API+path,{method:"PUT",headers:auth,body:JSON.stringify(body)}); return put.ok?{ok:true}:{ok:false,err:"The server refused (HTTP "+put.status+")."}; }catch(e){ return {ok:false,err:"Couldn't reach the server."}; }
+}
+async function bgSave(){
+  var m=$("bgMsg"); m.className="msg"; m.textContent="Saving…"; $("bgSave").disabled=true;
+  try{
+    for(var k in bgPending){ var p=bgPending[k], path="bg/"+k.replace(/[^a-z0-9_-]/gi,"_").replace(/^_$/,"all")+"-"+Date.now()+"."+p.ext;
+      var up=await ghPutFile(path,p.data.split(",")[1],"Background picture for "+k); if(!up.ok){ m.className="msg err"; m.textContent=up.err; return; }
+      var cache=jget("meinote.portal.bgimg",{}); if(p.data.length<1800000){ cache={}; cache[path]=p.data; jset("meinote.portal.bgimg",cache); }
+      bgCurrent0(k).img=path; }
+    bgWork.ts=Date.now();
+    var r=await ghPutFile("backgrounds.json",b64enc(JSON.stringify(bgWork,null,1)),"Update backgrounds"); if(!r.ok){ m.className="msg err"; m.textContent=r.err; return; }
+    bgPending={}; bgConf=JSON.parse(JSON.stringify(bgWork)); jset("meinote.portal.bgconf",bgConf);
+    m.className="msg ok"; m.textContent="Saved. Agents see it within a couple of minutes (or when they reopen MeiNote)."; openBackgroundsKeep();
+  } finally { $("bgSave").disabled=false; }
+}
+function bgCurrent0(k){ return bgWork.designs[k]=bgWork.designs[k]||Object.assign({},BG_DEF); }
+function openBackgroundsKeep(){ var sel=$("bgTarget"), v=sel.value; [].forEach.call(sel.options,function(o){ var t=bgTargets().find(function(x){return x[0]===o.value;}); if(t) o.textContent=t[1]+((bgWork.designs[o.value]||{}).img?" 🖼️":""); }); sel.value=v; bgLoadForm(); }
+$("bgTarget").onchange=bgLoadForm;
+["bgOp","bgZoom","bgX","bgY"].forEach(function(id){ $(id).addEventListener("input",bgReadForm); });
+$("bgFit").onchange=bgReadForm; $("bgHideFlowers").onchange=bgReadForm;
+$("bgFile").onchange=async function(){ var f=this.files&&this.files[0]; if(!f) return; var m=$("bgMsg");
+  if(!/^image\//.test(f.type)){ m.className="msg err"; m.textContent="Pick an image file."; return; }
+  m.className="msg"; m.textContent="Preparing the picture…";
+  try{ var r=await bgShrink(f); bgPending[$("bgTarget").value]=r; bgCurrent(); m.textContent="Picture ready ("+r.w+"×"+r.h+", about "+Math.round(r.data.length*0.75/1024)+" KB). Adjust it, then Save."; bgLoadForm(); }
+  catch(e){ m.className="msg err"; m.textContent="Couldn't read that picture."; } };
+$("bgReset").onclick=function(){ var c=bgCurrent(); c.zoom=100; c.x=50; c.y=50; bgLoadForm(); };
+$("bgRemove").onclick=function(){ var k=$("bgTarget").value; delete bgWork.designs[k]; delete bgPending[k]; bgLoadForm(); $("bgMsg").className="msg"; $("bgMsg").textContent="Removed — press Save to apply."; };
+$("bgSave").onclick=bgSave;
+$("bgBack").onclick=function(){ if(adminFromAgent) backToMei(); else enterAdmin(); };
+
 /* ---------- feedback (agent sends -> admin reviews in the dashboard) ---------- */
 async function submitFeedback(d){
   var tok=await loadChatToken();
