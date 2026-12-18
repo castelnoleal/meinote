@@ -602,7 +602,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.19-b";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.19-c";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -1402,13 +1402,17 @@ async function gChallenge(){
   if(!nickMap[lower]){ var hit=Object.keys(nickMap).filter(function(e){ return (nickMap[e]||"").toLowerCase()===lower; }); if(hit.length===1) opp=hit[0]; }
   if(opp.toLowerCase()===gMeK()){ msg.className="gmsg err"; msg.textContent="Pick someone else — you can't play yourself."; return; }
   if(!/^[A-Za-z0-9._-]{3,}$/.test(opp)){ msg.className="gmsg err"; msg.textContent="That doesn't look like an EID."; return; }
-  gEl("gChallenge").disabled=true; msg.textContent="Sending challenge…";
+  gEl("gChallenge").disabled=true; msg.textContent="Checking "+opp+"…";
+  if(!nickMap[opp.toLowerCase()]){ var acc=null; try{ acc=await cloudAccount(opp); }catch(e){}
+    if(!acc){ var al=await loadAccess(); if(!(al&&al.users&&al.users[opp.toLowerCase()])){ msg.className="gmsg err"; msg.textContent="No MeiNote account found for “"+raw+"”. Check the EID (nicknames work once the list loads)."; gEl("gChallenge").disabled=false; return; } }
+    else if(acc.eid) opp=acc.eid; }
+  msg.textContent="Sending challenge…";
   var kind=G.kind||"chess", id=gRand(), me=gMe(), now=Date.now(), nick={};
   nick[gMeK()]=(curUser&&curUser.nick)||""; nick[opp.toLowerCase()]=nickMap[opp.toLowerCase()]||"";
   var game={id:id,kind:kind,p:[me,opp],nick:nick,state:GAMES_ENGINE[kind].init(),v:0,status:"invited",moves:[],ts:now,updated:now};
   var ok=await chatPutRetry("g/"+id+".json",function(o){ Object.assign(o,game); },"game "+kind);
   if(!ok){ msg.className="gmsg err"; msg.textContent="Couldn't create the game — try again."; gEl("gChallenge").disabled=false; return; }
-  await Promise.all([gIndex(me,id,{kind:kind,opp:opp,ts:now,status:"invited"}), gIndex(opp,id,{kind:kind,opp:me,ts:now,status:"invited"})]);
+  await Promise.all([gIndex(me,id,{kind:kind,opp:opp,ts:now,status:"invited"}), gIndex(opp,id,{kind:kind,opp:me,ts:now,status:"invited",by:me,nick:nick[gMeK()]||""})]);
   var text="🎮 I challenged you to "+GAMES_ENGINE[kind].name+"! [[game:"+id+"]]";
   try{ await chatWrite(opp,{id:"m"+now+Math.random().toString(36).slice(2,6),from:me,to:opp,text:text,ts:now}); }catch(e){}
   gEl("gChallenge").disabled=false; msg.className="gmsg ok"; msg.textContent="Challenge sent to "+gNick(opp)+"! It starts when they accept.";
@@ -1525,11 +1529,14 @@ async function gMove(m){
   G.busy=false;
   if(conflict||!ok){ var fresh=await chatRawJson("g/"+id+".json"); if(fresh) G.open=fresh; gRenderGame(); var gm=gEl("gGameMsg"); if(gm){ gm.className="gmsg err"; gm.textContent=conflict?"The board changed — refreshed.":"Couldn't send your move — tap again."; } return; }
   if(res) gFinish(local);
+  else { var nxt=g.p[E.turn(local.state)], t=Date.now();                       // tell the other player it's their move
+    if(String(nxt).toLowerCase()!==gMeK()){ gIndex(nxt,id,{status:"active",turn:String(nxt).toLowerCase(),tts:t,ev:"move",nick:(curUser&&curUser.nick)||""}); gIndex(gMe(),id,{status:"active",turn:"",tts:t}); } }
 }
 async function gSetStatus(s){
   var g=G.open, mi=gMyIdx(g); if(mi!==1) return;
   await chatPutRetry("g/"+g.id+".json",function(o){ if(o.status==="invited"){ o.status=s; o.updated=Date.now(); } },"game "+s);
   if(s==="declined"){ await Promise.all(g.p.map(function(x,i){ return gIndex(x,g.id,{status:"declined",result:"Declined"}); })); }
+  if(s==="active"){ var t=Date.now(); gIndex(g.p[1],g.id,{status:"active",turn:"",tts:t}); gIndex(g.p[0],g.id,{status:"active",turn:String(g.p[0]).toLowerCase(),tts:t,ev:"accepted",nick:(curUser&&curUser.nick)||""}); }
   var fresh=await chatRawJson("g/"+g.id+".json"); G.open=fresh||Object.assign(g,{status:s}); if(!fresh) G.open.status=s; gRenderGame();
 }
 async function gResign(){
@@ -1540,7 +1547,7 @@ async function gResign(){
 }
 async function gFinish(g){
   var r=g.result||{};
-  await Promise.all(g.p.map(function(x,i){ return gIndex(x,g.id,{status:"done",result:(r.winner==null?"Draw":(r.winner===i?"Won":"Lost"))}); }));
+  await Promise.all(g.p.map(function(x,i){ return gIndex(x,g.id,{status:"done",turn:"",tts:Date.now(),ev:(String(x).toLowerCase()===gMeK()?"":"over"),result:(r.winner==null?"Draw":(r.winner===i?"Won":"Lost")),nick:(curUser&&curUser.nick)||""}); }));
   await chatPutRetry("lb.json",function(o){
     o.players=o.players||{}; o.counted=o.counted||{}; if(o.counted[g.id]) return; o.counted[g.id]=Date.now();
     g.p.forEach(function(x,i){ var k=String(x).toLowerCase(), pl=o.players[k]=o.players[k]||{eid:x,stats:{}};
@@ -1550,6 +1557,45 @@ async function gFinish(g){
   gSound();
 }
 function gSound(){ try{ beepTwice(); }catch(e){} }
+
+/* ----- game notifications (works even if the challenge arrived while you were offline) ----- */
+function gNotified(){ try{ return JSON.parse(localStorage.getItem("meinote.games.notified")||"{}"); }catch(e){ return {}; } }
+function gSetNotified(o){ try{ localStorage.setItem("meinote.games.notified",JSON.stringify(o)); }catch(e){} }
+function gToast(title,text,id,sticky){
+  var t=document.createElement("div"); t.className="toast"; t.style.borderLeftColor="#4338ca"; t.style.cursor="pointer";
+  var b=document.createElement("b"); b.textContent=title; b.style.color="#4338ca"; t.appendChild(b);
+  t.appendChild(document.createTextNode(text));
+  var go=document.createElement("button"); go.type="button"; go.className="gjoin"; go.style.marginTop="8px"; go.style.display="block"; go.textContent="▶ Play";
+  t.appendChild(go);
+  var x=document.createElement("button"); x.type="button"; x.textContent="×"; x.title="Dismiss";
+  x.style.cssText="position:absolute;top:6px;right:8px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#64748b";
+  x.onclick=function(ev){ ev.stopPropagation(); t.remove(); }; t.appendChild(x);
+  t.onclick=function(){ t.remove(); gOpen("game",id); };
+  var host=document.getElementById("toasts")||document.body; host.appendChild(t);
+  if(!sticky) setTimeout(function(){ if(t.parentNode) t.remove(); }, 45000);     // challenges stay until answered or dismissed
+}
+var gWatching=false;
+async function gWatch(){
+  if(gWatching||!gMe()||!CFG.chatRaw) return; gWatching=true;
+  try{
+    var idx=await chatRawJson(await gIdxPath(gMe())), games=(idx&&idx.games)||{}, seen=gNotified(), me=gMeK(), now=Date.now(), changed=false, fresh=[];
+    Object.keys(games).forEach(function(id){
+      var m=games[id], ts=Math.max(m.ts||0,m.tts||0), name=GAMES_ENGINE[m.kind]?GAMES_ENGINE[m.kind].name:"a game", who=m.nick||gNick(m.opp);
+      if(now-ts>86400000||(seen[id]||0)>=ts) return;                                     // old, or already told
+      if(G.open&&G.open.id===id&&!gEl("gamePanel").hidden){ seen[id]=ts; changed=true; return; }   // they're looking at it
+      var msg=null;
+      if(m.status==="invited"&&m.by&&String(m.by).toLowerCase()!==me) msg=["🎮 Game challenge", who+" challenged you to "+name+"!"];
+      else if(m.status==="active"&&m.turn===me) msg=[m.ev==="accepted"?"🎮 Challenge accepted":"🎮 Your move", m.ev==="accepted"?(who+" accepted — you move first in "+name+"."):("It's your turn in "+name+" vs "+who+".")];
+      else if(m.status==="done"&&m.ev==="over") msg=["🏁 Game over", name+" vs "+who+": you "+String(m.result||"").toLowerCase()+"."];
+      if(msg){ fresh.push([msg,id]); }
+      seen[id]=ts; changed=true;
+    });
+    if(changed) gSetNotified(seen);
+    fresh.slice(0,3).forEach(function(f){ gToast(f[0][0]," "+f[0][1],f[1],f[0][0].indexOf("challenge")>=0); });
+    if(fresh.length){ try{ beepTwice(); }catch(e){} }
+  }catch(e){}finally{ gWatching=false; }
+}
+setInterval(gWatch, 15000); setTimeout(gWatch, 4000);
 
 /* ----- leaderboard (search-only) ----- */
 async function gShowLeaderboard(kind){
