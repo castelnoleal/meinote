@@ -8046,7 +8046,7 @@ function tick(){
 setInterval(tick,1000); setTimeout(tick,600);
 
 /* ---- hidden games: only reachable by typing a keyword in the search box ---- */
-var KW={games:["chess","dama","checkers","tic tac toe","tictactoe","tic-tac-toe","games","game","play","play chess","play dama"],
+var KW={games:["chess","dama","checkers","tic tac toe","tictactoe","tic-tac-toe","games","game","play","play chess","play dama","bot","bots","play bot","vs bot","computer","sudoku","soduku","sodoku","puzzle"],
         lb:["leaderboard","leaderboards","ranking","rankings","scoreboard"], fx:["fireworks","celebrate"]};
 function hint(){
   var inp=document.getElementById("kbSearch"); if(!inp) return null;
@@ -8058,7 +8058,9 @@ function onSearch(){
   var inp=document.getElementById("kbSearch"), h=hint(); if(!inp||!h) return;
   var v=(inp.value||"").trim().toLowerCase(), html="";
   var game=v.indexOf("chess")>=0?"chess":(v.indexOf("dama")>=0||v.indexOf("checker")>=0)?"dama":(v.indexOf("tac")>=0)?"ttt":"";
-  if(KW.games.indexOf(v)>=0) html+='<button type="button" data-v="lobby" data-g="'+game+'">🎮 MeiNote Games — Chess · Dama · Tic-tac-toe</button>';
+  var sdk=/^s[ou]d[ou]ku$|^puzzle$/.test(v);
+  if(sdk) html+='<button type="button" data-v="sudoku" data-g="">🔢 Play Sudoku</button>';
+  if(KW.games.indexOf(v)>=0) html+='<button type="button" data-v="lobby" data-g="'+game+'">🎮 MeiNote Games — Chess · Dama · Tic-tac-toe · Sudoku · vs Bot</button>';
   if(KW.lb.indexOf(v)>=0) html+='<button type="button" class="lb" data-v="leaderboard">🏆 Open the Games Leaderboard</button>';
   if(KW.fx.indexOf(v)>=0) html+='<button type="button" class="fx" data-v="fx">🎆 Preview the end-of-shift celebration</button>';
   h.innerHTML=html; h.style.display=html?"flex":"none";

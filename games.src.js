@@ -132,6 +132,93 @@ var GAMES_ENGINE=(function(){
     dama:{name:"Dama",icon:"⛀",init:damaInit,moves:damaMoves,apply:damaApply,result:damaResult,turn:function(s){return s.t==="w"?0:1;}},
     ttt:{name:"Tic-tac-toe",icon:"⭕",init:tttInit,moves:tttMoves,apply:tttApply,result:tttResult,turn:function(s){return s.t==="X"?0:1;}}
   };
+  /* ----- BOT (minimax + alpha-beta, works for every board game here) ----- */
+  var PV={P:100,N:320,B:335,R:500,Q:900,K:0};
+  var CENTER=[0,1,2,3,3,2,1,0];
+  function evalChess(st,me){        // score from side `me` (0 white / 1 black)
+    var sc=0,b=st.b;
+    for(var i=0;i<64;i++){ var p=b[i]; if(!p) continue; var u=p.toUpperCase(), w=p===u, r=i>>3,c=i&7, v=PV[u];
+      if(u==="N"||u==="B") v+=(CENTER[r]+CENTER[c])*5;
+      if(u==="P") v+=(w?6-r:r-1)*6+((c===3||c===4)&&(r===3||r===4)?12:0);
+      if(u==="K") v+=(w?(r===7?8:-10):(r===0?8:-10));
+      if(u==="Q") v+=(CENTER[r]+CENTER[c]);
+      sc+=w?v:-v; }
+    return me===0?sc:-sc;
+  }
+  function evalDama(st,me){
+    var sc=0;
+    st.b.forEach(function(p,i){ if(!p) return; var w=p.toLowerCase()==="w", king=p===p.toUpperCase(), r=i>>3, c=i&7;
+      var v=king?320:100+(w?7-r:r)*6+((c===0||c===7)?4:0); sc+=w?v:-v; });
+    return me===0?sc:-sc;
+  }
+  function evalTtt(){ return 0; }
+  var EVAL={chess:evalChess,dama:evalDama,ttt:evalTtt};
+  function search(kind,st,depth,alpha,beta,me,ply,stop){
+    var G=E[kind], res=G.result(st);
+    if(res) return res.winner==null?0:(res.winner===me?100000-ply:-100000+ply);
+    if(depth<=0||stop.t()) return EVAL[kind](st,me);
+    var ms=G.moves(st); if(!ms.length) return EVAL[kind](st,me);
+    order(kind,st,ms);
+    var maxing=G.turn(st)===me, best=maxing?-Infinity:Infinity;
+    for(var i=0;i<ms.length;i++){
+      var n=G.apply(st,ms[i]), ext=(kind==="dama"&&G.turn(n)===G.turn(st))?0:1;   // a forced extra jump doesn't use up depth
+      var v=search(kind,n,depth-ext,alpha,beta,me,ply+1,stop);
+      if(maxing){ if(v>best) best=v; if(v>alpha) alpha=v; } else { if(v<best) best=v; if(v<beta) beta=v; }
+      if(beta<=alpha) break;
+    }
+    return best;
+  }
+  function order(kind,st,ms){
+    if(kind==="chess") ms.sort(function(a,b){ return (st.b[b.t]?PV[st.b[b.t].toUpperCase()]:0)+(b.p?800:0)-((st.b[a.t]?PV[st.b[a.t].toUpperCase()]:0)+(a.p?800:0)); });
+  }
+  // level: "easy" | "medium" | "hard"
+  E.botMove=function(kind,st,level){
+    var G=E[kind], ms=G.moves(st); if(!ms.length) return null; if(ms.length===1) return ms[0];
+    var me=G.turn(st);
+    if(level==="easy"&&Math.random()<0.35) return ms[Math.floor(Math.random()*ms.length)];
+    var maxDepth=kind==="ttt"?(level==="easy"?1:level==="medium"?2:9):kind==="chess"?(level==="easy"?1:level==="medium"?2:5):(level==="easy"?1:level==="medium"?3:8);
+    var budget=level==="hard"?1500:600, t0=Date.now(), stop={t:function(){ return Date.now()-t0>budget; }}, never={t:function(){return false;}};
+    ms=ms.slice(); for(var q=ms.length-1;q>0;q--){ var j=Math.floor(Math.random()*(q+1)),tmp=ms[q]; ms[q]=ms[j]; ms[j]=tmp; }   // variety between equal moves
+    var bestMove=ms[0], d;
+    for(d=1; d<=maxDepth; d++){
+      var scored=[], alpha=-Infinity, aborted=false;
+      for(var i=0;i<ms.length;i++){
+        var n=G.apply(st,ms[i]), ext=(kind==="dama"&&G.turn(n)===me)?0:1;
+        var v=search(kind,n,d-ext,level==="easy"?-Infinity:alpha,Infinity,me,1,d<=2?never:stop);   // easy: exact scores so noise is fair
+        if(d>2&&stop.t()){ aborted=true; break; }
+        scored.push([level==="easy"?v+Math.random()*150:v,ms[i]]); if(v>alpha) alpha=v;
+      }
+      if(aborted) break;
+      scored.sort(function(a,b){ return b[0]-a[0]; }); bestMove=scored[0][1];
+      ms=scored.map(function(x){ return x[1]; });           // best-first for the next, deeper pass
+      if(scored[0][0]>90000) break;                          // found a forced win
+    }
+    return bestMove;
+  };
+
+  /* ----- SUDOKU (puzzle generator with a unique solution) ----- */
+  function sdkCan(g,i,v){ var r=(i/9)|0,c=i%9,br=r-r%3,bc=c-c%3;
+    for(var k=0;k<9;k++){ if(g[r*9+k]===v||g[k*9+c]===v||g[(br+((k/3)|0))*9+bc+k%3]===v) return false; } return true; }
+  function sdkShuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)),t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function sdkFill(g){ var i=g.indexOf(0); if(i<0) return true;
+    var vs=sdkShuffle([1,2,3,4,5,6,7,8,9]); for(var v of vs){ if(sdkCan(g,i,v)){ g[i]=v; if(sdkFill(g)) return true; g[i]=0; } } return false; }
+  function sdkCount(g,limit){                  // number of solutions, stopping at `limit`
+    var best=-1,bestN=10; for(var i=0;i<81;i++){ if(g[i]) continue; var n=0; for(var v=1;v<=9;v++) if(sdkCan(g,i,v)) n++; if(n<bestN){ bestN=n; best=i; if(n<2) break; } }
+    if(best<0) return 1; if(!bestN) return 0;
+    var cnt=0; for(var v2=1;v2<=9&&cnt<limit;v2++){ if(sdkCan(g,best,v2)){ g[best]=v2; cnt+=sdkCount(g,limit-cnt); g[best]=0; } } return cnt;
+  }
+  E.sudoku={
+    clues:{easy:40,medium:32,hard:26},
+    make:function(level){
+      var sol=new Array(81).fill(0); sdkFill(sol);
+      var g=sol.slice(), target=E.sudoku.clues[level]||32, filled=81;
+      sdkShuffle(Array.from({length:81},function(_,i){return i;})).forEach(function(i){
+        if(filled<=target) return; var keep=g[i]; g[i]=0; if(sdkCount(g.slice(),2)!==1) g[i]=keep; else filled--; });
+      return {puzzle:g, solution:sol, level:level};
+    },
+    can:sdkCan, count:sdkCount
+  };
+
   E.same=function(a,b){ return a.f===b.f&&a.t===b.t&&(a.p||"")===(b.p||"")&&((a.x==null?-1:a.x)===(b.x==null?-1:b.x)); };
   return E;
 })();
@@ -171,7 +258,7 @@ function gNick(eid,game){ var k=String(eid||"").toLowerCase(); return (game&&gam
   ".gside{flex:1;min-width:220px;max-width:300px}.gstatus{font-size:18px;font-weight:800;margin:4px 0 10px;color:#0f172a}"+
   ".gplayers{font-size:14px;color:#334155;line-height:1.7}.gplayers .me{font-weight:800}"+
   ".gmoves{max-height:180px;overflow:auto;font:12px ui-monospace,Menlo,monospace;color:#475569;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-top:10px}"+
-  ".gboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(440px,86vw);aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.25);user-select:none}"+
+  ".gboard{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:min(440px,86vw);aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.25);user-select:none}"+
   ".gsq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:min(42px,8.4vw);line-height:1}"+
   ".gsq.l{background:#f0d9b5}.gsq.d{background:#b58863}.gsq.dm.l{background:#f3e6c8}.gsq.dm.d{background:#5f8a4a}"+
   ".gsq.sel{box-shadow:inset 0 0 0 4px #4338ca}.gsq.last{box-shadow:inset 0 0 0 999px rgba(250,204,21,.35)}.gsq.chk{box-shadow:inset 0 0 0 999px rgba(239,68,68,.55)}"+
@@ -181,7 +268,7 @@ function gNick(eid,game){ var k=String(eid||"").toLowerCase(); return (game&&gam
   ".disc{width:76%;height:76%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:min(20px,4vw)}"+
   ".disc.w{background:radial-gradient(circle at 35% 30%,#fff,#e7dcc2);box-shadow:0 3px 0 #b9a77e,0 4px 8px rgba(0,0,0,.35)}"+
   ".disc.b{background:radial-gradient(circle at 35% 30%,#5b4636,#1f1611);box-shadow:0 3px 0 #000,0 4px 8px rgba(0,0,0,.45)}"+
-  ".tttb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(330px,80vw);aspect-ratio:1}"+
+  ".tttb{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:8px;width:min(330px,80vw);aspect-ratio:1}"+
   ".tttc{background:#eef2ff;border-radius:14px;display:flex;align-items:center;justify-content:center;font:900 min(64px,14vw) Inter,sans-serif;cursor:pointer;color:#4338ca}"+
   ".tttc.o{color:#db2777}.tttc.win{background:#dcfce7}"+
   ".gpromo{position:absolute;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;gap:8px;z-index:3}"+
@@ -197,7 +284,7 @@ function gNick(eid,game){ var k=String(eid||"").toLowerCase(); return (game&&gam
   gEl("gClose").onclick=gClose; gEl("gLobbyBtn").onclick=function(){ gShowLobby(); };
 })();
 
-function gClose(){ gEl("gamePanel").hidden=true; G.open=null; clearInterval(G.poll); G.poll=null; }
+function gClose(){ if(G.view==="sudoku"&&SDK.s&&!SDK.s.done){ gSdkCommitTime(); } clearInterval(SDK.tick); gEl("gamePanel").hidden=true; G.open=null; clearInterval(G.poll); G.poll=null; G.view=""; }
 async function gEnsure(){
   if(!gMe()){ return "Sign in to MeiNote first."; }
   if(!(await loadChatToken())) return "Games use MeiNote messaging, which isn't set up yet — ask your admin.";
@@ -205,7 +292,10 @@ async function gEnsure(){
 }
 async function gOpen(view,arg){
   gEl("gamePanel").hidden=false;
-  var err=await gEnsure(); if(err){ gEl("gBody").innerHTML='<p class="gmsg err">'+esc(err)+'</p>'; return; }
+  if(view==="sudoku") return gSudoku(arg);
+  if(view==="bot"&&arg) return gShowGame(arg);
+  var err=await gEnsure(); G.noChat=err;
+  if(err&&view!=="lobby"){ return gShowLobby(); }
   if(view==="leaderboard") return gShowLeaderboard(arg);
   if(view==="game"&&arg) return gShowGame(arg);
   return gShowLobby(arg);
@@ -220,13 +310,16 @@ async function gDirectory(){
 async function gShowLobby(kind){
   clearInterval(G.poll); G.open=null; G.view="lobby"; gEl("gTitle").textContent="🎮 MeiNote Games";
   var k=kind&&GAMES_ENGINE[kind]?kind:(G.kind||"chess"); G.kind=k;
+  var botSec=gBotLobbyHtml(), sdkSec=gSudokuLobbyHtml();
+  if(G.noChat){ gEl("gBody").innerHTML=botSec+sdkSec+'<div class="gsec"><h3>Challenge someone</h3><p class="gmsg err">'+esc(G.noChat)+'</p></div>'; gBotLobbyBind(); gSudokuLobbyBind(); return; }
   gEl("gBody").innerHTML=
     '<div class="gsec"><h3>Challenge someone</h3>'+
       '<div class="gseg" id="gKinds">'+["chess","dama","ttt"].map(function(x){ var e=GAMES_ENGINE[x]; return '<button type="button" data-k="'+x+'" class="'+(x===k?'on':'')+'">'+e.icon+' '+e.name+'</button>'; }).join("")+'</div>'+
       '<div class="grow"><input id="gOpp" list="gPeople" placeholder="Opponent\'s EID or nickname" autocomplete="off"><datalist id="gPeople"></datalist><button type="button" class="gbtn" id="gChallenge">Send challenge</button></div>'+
       '<p class="gmsg" id="gLobbyMsg"></p>'+
       '<p style="margin:4px 0 0;font-size:12px;color:#64748b">They get a chat message with a ▶ Play button. Dama = Filipino checkers: captures are compulsory, keep jumping when you can, and kings fly along the diagonals.</p></div>'+
-    '<div class="gsec"><h3>Your games</h3><div class="glist" id="gList"><p style="color:#64748b;font-size:13px">Loading…</p></div></div>';
+    '<div class="gsec"><h3>Your games</h3><div class="glist" id="gList"><p style="color:#64748b;font-size:13px">Loading…</p></div></div>'+botSec+sdkSec;
+  gBotLobbyBind(); gSudokuLobbyBind();
   [].forEach.call(gEl("gKinds").querySelectorAll("button"),function(b){ b.onclick=function(){ G.kind=b.dataset.k; [].forEach.call(gEl("gKinds").querySelectorAll("button"),function(x){ x.classList.toggle("on",x===b); }); }; });
   gEl("gChallenge").onclick=gChallenge;
   gEl("gOpp").addEventListener("keydown",function(e){ if(e.key==="Enter") gChallenge(); });
@@ -284,14 +377,16 @@ function gIndex(eid,id,entry){ return gIdxPath(eid).then(function(p){ return cha
 /* ----- a game ----- */
 async function gShowGame(id){
   clearInterval(G.poll); G.view="game"; G.sel=-1; G.promo=null; G.lastV=-1;
-  gEl("gamePanel").hidden=false; gEl("gBody").innerHTML='<p style="color:#64748b">Loading game…</p>';
+  gEl("gamePanel").hidden=false;
+  if(String(id).indexOf("bot-")===0){ var bg=gBots()[id]; if(!bg){ return gShowLobby(); } G.open=bg; gRenderGame(); gBotMaybe(); return; }
+  gEl("gBody").innerHTML='<p style="color:#64748b">Loading game…</p>';
   var g=await chatRawJson("g/"+id+".json"); if(!g&&(await loadChatToken())){ var r=await chatApiGet("g/"+id+".json"); g=r&&r.json; }
   if(!g){ gEl("gBody").innerHTML='<p class="gmsg err">That game couldn\'t be found.</p>'; return; }
   G.open=g; gRenderGame();
   G.poll=setInterval(gPoll, 2500);
 }
 async function gPoll(){
-  if(!G.open||gEl("gamePanel").hidden||G.busy) return;
+  if(!G.open||G.open.bot||gEl("gamePanel").hidden||G.busy) return;
   var g=await chatRawJson("g/"+G.open.id+".json");
   if(g&&g.id===G.open.id&&((g.v||0)>(G.open.v||0)||g.status!==G.open.status)){ G.open=g; G.sel=-1; gRenderGame(); if(g.status==="done") gSound(); }
 }
@@ -303,7 +398,7 @@ function gRenderGame(){
   if(g.status==="invited") status=mi===1?"You've been challenged!":"Waiting for "+gNick(g.p[1],g)+" to accept…";
   else if(g.status==="declined") status="Challenge declined.";
   else if(g.status==="done"){ var r=g.result||{}; status=(r.winner==null?"Draw":(r.winner===mi?"🏆 You won!":(mi<0?gNick(g.p[r.winner],g)+" won":"You lost")))+(r.reason?" — "+r.reason:""); }
-  else status=mine?"Your turn":(mi<0?"Spectating":"Waiting for "+gNick(g.p[turn],g)+"…");
+  else status=mine?"Your turn":(mi<0?"Spectating":(g.bot?"🤖 MeiBot is thinking…":"Waiting for "+gNick(g.p[turn],g)+"…"));
   if(g.status==="active"&&g.kind==="chess"&&E.inCheck(g.state)) status+=" · Check!";
   if(g.status==="active"&&g.kind==="dama"&&g.state.chain>=0&&mine) status="Keep jumping!";
   var labels=g.kind==="chess"?["White","Black"]:g.kind==="dama"?["Light","Dark"]:["X","O"];
@@ -347,7 +442,8 @@ function gBind(g,mi,mine){
   var a=gEl("gAccept"); if(a) a.onclick=function(){ gSetStatus("active"); };
   var d=gEl("gDecline"); if(d) d.onclick=function(){ gSetStatus("declined"); };
   var rs=gEl("gResign"); if(rs) rs.onclick=function(){ if(rs.dataset.sure){ gResign(); } else { rs.dataset.sure="1"; rs.textContent="Tap again to resign"; setTimeout(function(){ if(rs){ rs.textContent="Resign"; delete rs.dataset.sure; } },3000); } };
-  var rm=gEl("gRematch"); if(rm) rm.onclick=function(){ G.kind=g.kind; gShowLobby(g.kind); setTimeout(function(){ var o=gEl("gOpp"); if(o){ o.value=g.p[mi===0?1:0]; gChallenge(); } },50); };
+  var rm=gEl("gRematch"); if(rm&&g.bot) rm.onclick=function(){ gBotStart(g.kind,g.bot.level,mi===0?"second":"first"); };
+  if(rm&&!g.bot) rm.onclick=function(){ G.kind=g.kind; gShowLobby(g.kind); setTimeout(function(){ var o=gEl("gOpp"); if(o){ o.value=g.p[mi===0?1:0]; gChallenge(); } },50); };
   [].forEach.call(gEl("gBody").querySelectorAll("[data-sq]"),function(el){ el.onclick=function(){ if(mine) gClickSq(+el.dataset.sq); }; });
 }
 function gClickSq(i){
@@ -375,6 +471,7 @@ function gMoveText(g,m){
   return f(m.f)+(m.x!=null&&m.x>=0?"×":"-")+f(m.t)+(m.p?"="+m.p:"");
 }
 async function gMove(m){
+  if(G.open&&G.open.bot) return gBotPlay(m);
   if(G.busy) return; G.busy=true;
   var g=G.open, id=g.id, E=GAMES_ENGINE[g.kind], mi=gMyIdx(g), msg=gEl("gGameMsg");
   // optimistic local update so the move appears instantly
@@ -402,6 +499,7 @@ async function gSetStatus(s){
 }
 async function gResign(){
   var g=G.open, mi=gMyIdx(g); if(mi<0||g.status!=="active") return;
+  if(g.bot){ g.status="done"; g.result={winner:mi===0?1:0,reason:"resigned"}; gBotSave(g); gRenderGame(); return; }
   var res={winner:mi===0?1:0, reason:"resigned"};
   await chatPutRetry("g/"+g.id+".json",function(o){ if(o.status==="active"){ o.status="done"; o.result=res; o.updated=Date.now(); } },"resign");
   g.status="done"; g.result=res; G.open=g; gRenderGame(); gFinish(g);
@@ -458,14 +556,173 @@ async function gWatch(){
 }
 setInterval(gWatch, 15000); setTimeout(gWatch, 4000);
 
+
+/* ----- vs MeiBot (local only, never touches the leaderboard) ----- */
+var BOTLV={easy:"Easy",medium:"Medium",hard:"Hard"};
+function gBots(){ try{ return JSON.parse(localStorage.getItem("meinote.games.bots")||"{}"); }catch(e){ return {}; } }
+function gBotSave(g){ var all=gBots(); all[g.id]=g; var ks=Object.keys(all).sort(function(a,b){ return (all[b].updated||0)-(all[a].updated||0); }); ks.slice(12).forEach(function(k){ delete all[k]; }); try{ localStorage.setItem("meinote.games.bots",JSON.stringify(all)); }catch(e){} }
+function gBotLobbyHtml(){
+  var k=G.botKind||"chess", lv=G.botLv||"medium", sd=G.botSide||"first";
+  var mine=gBots(), live=Object.keys(mine).map(function(id){ return mine[id]; }).filter(function(g){ return g.status==="active"; }).sort(function(a,b){ return (b.updated||0)-(a.updated||0); }).slice(0,5);
+  return '<div class="gsec"><h3>🤖 Play MeiBot</h3>'+
+    '<div class="gseg" id="gBotKinds">'+["chess","dama","ttt"].map(function(x){ var e=GAMES_ENGINE[x]; return '<button type="button" data-k="'+x+'" class="'+(x===k?'on':'')+'">'+e.icon+' '+e.name+'</button>'; }).join("")+'</div>'+
+    '<div class="gseg" id="gBotLv">'+Object.keys(BOTLV).map(function(x){ return '<button type="button" data-k="'+x+'" class="'+(x===lv?'on':'')+'">'+({easy:"🙂",medium:"😐",hard:"😈"})[x]+' '+BOTLV[x]+'</button>'; }).join("")+'</div>'+
+    '<div class="gseg" id="gBotSide">'+[["first","I move first"],["second","Bot moves first"],["random","Random"]].map(function(x){ return '<button type="button" data-k="'+x[0]+'" class="'+(x[0]===sd?'on':'')+'">'+x[1]+'</button>'; }).join("")+'</div>'+
+    '<button type="button" class="gbtn" id="gBotGo">Start game</button>'+
+    (live.length?'<div class="glist" style="margin-top:10px">'+live.map(function(g){ var e=GAMES_ENGINE[g.kind]; return '<div class="gitem" data-bot="'+esc(g.id)+'"><span class="gi">'+e.icon+'</span><span class="gt"><b>'+esc(e.name)+'</b> vs MeiBot ('+BOTLV[g.bot.level]+')<br><span style="font-size:12px;color:#64748b">'+new Date(g.updated||0).toLocaleString()+'</span></span><span class="gs turn">Continue</span></div>'; }).join("")+'</div>':'')+
+    '<p style="margin:8px 0 0;font-size:12px;color:#64748b">Practice games stay on this PC and don\'t count on the leaderboard.</p></div>';
+}
+function gSeg(id,key){ var box=gEl(id); if(!box) return; [].forEach.call(box.querySelectorAll("button"),function(b){ b.onclick=function(){ G[key]=b.dataset.k; [].forEach.call(box.querySelectorAll("button"),function(x){ x.classList.toggle("on",x===b); }); }; }); }
+function gBotLobbyBind(){
+  gSeg("gBotKinds","botKind"); gSeg("gBotLv","botLv"); gSeg("gBotSide","botSide");
+  var go=gEl("gBotGo"); if(go) go.onclick=function(){ gBotStart(G.botKind||"chess",G.botLv||"medium",G.botSide||"first"); };
+  [].forEach.call(document.querySelectorAll("#gBody [data-bot]"),function(el){ el.onclick=function(){ gShowGame(el.dataset.bot); }; });
+}
+function gBotStart(kind,level,side){
+  if(side==="random") side=Math.random()<0.5?"first":"second";
+  var me=gMe()||"you", now=Date.now(), nick={}; nick[me.toLowerCase()]=(curUser&&curUser.nick)||"You"; nick.meibot="MeiBot ("+BOTLV[level]+")";
+  var g={id:"bot-"+now.toString(36)+gRand().slice(0,4),kind:kind,p:side==="first"?[me,"meibot"]:["meibot",me],nick:nick,state:GAMES_ENGINE[kind].init(),v:0,status:"active",moves:[],ts:now,updated:now,bot:{level:level}};
+  gBotSave(g); gShowGame(g.id);
+}
+function gBotApply(g,m){
+  var E=GAMES_ENGINE[g.kind]; g.moves=(g.moves||[]).concat([gMoveText(g,m)]); g.state=E.apply(g.state,m); g.v=(g.v||0)+1; g.last={f:m.f,t:m.t}; g.updated=Date.now();
+  var res=E.result(g.state); if(res){ g.status="done"; g.result=res; }
+}
+function gBotPlay(m){
+  var g=G.open; if(!g||g.status!=="active") return;
+  gBotApply(g,m); G.sel=-1; gBotSave(g); gRenderGame();
+  if(g.status==="done") return gSound();
+  gBotMaybe();
+}
+function gBotMaybe(){
+  var g=G.open; if(!g||!g.bot||g.status!=="active") return;
+  var E=GAMES_ENGINE[g.kind], botIdx=g.p.indexOf("meibot"); if(E.turn(g.state)!==botIdx) return;
+  var id=g.id, v=g.v;
+  setTimeout(function(){
+    if(!G.open||G.open.id!==id||G.open.v!==v||G.open.status!=="active") return;
+    var m=GAMES_ENGINE.botMove(g.kind,g.state,g.bot.level); if(!m) return;
+    gBotApply(g,m); gBotSave(g);
+    if(G.open&&G.open.id===id){ gRenderGame(); if(g.status==="done") gSound(); else gBotMaybe(); }   // dama: keep jumping
+  }, g.kind==="ttt"?450:350);
+}
+
+/* ----- Sudoku ----- */
+function gSdkLoad(){ try{ return JSON.parse(localStorage.getItem("meinote.games.sudoku")||"null"); }catch(e){ return null; } }
+function gSdkSave(s){ try{ localStorage.setItem("meinote.games.sudoku",JSON.stringify(s)); }catch(e){} }
+function gSudokuLobbyHtml(){
+  var s=gSdkLoad(), cont=s&&!s.done;
+  return '<div class="gsec"><h3>🔢 Sudoku</h3><div class="gseg" id="gSdkLv">'+
+    [["easy","🙂 Easy"],["medium","😐 Medium"],["hard","😈 Hard"]].map(function(x){ return '<button type="button" data-lv="'+x[0]+'">'+x[1]+'</button>'; }).join("")+
+    (cont?'<button type="button" data-lv="continue" class="on">▶ Continue ('+esc(s.level)+', '+gSdkClock(s.ms||0)+')</button>':'')+
+    '</div><p style="margin:0;font-size:12px;color:#64748b">Fill every row, column and 3×3 box with 1–9. Your best times go on the Sudoku leaderboard.</p></div>';
+}
+function gSudokuLobbyBind(){ [].forEach.call(document.querySelectorAll("#gSdkLv button"),function(b){ b.onclick=function(){ gSudoku(b.dataset.lv); }; }); }
+function gSdkClock(ms){ var s=Math.floor(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+var SDK={s:null,sel:-1,notes:false,tick:null,started:0};
+function gSudoku(level){
+  clearInterval(G.poll); clearInterval(SDK.tick); G.open=null; G.view="sudoku";
+  var s=gSdkLoad();
+  if(level&&level!=="continue"&&BOTLV[level]){ var p=GAMES_ENGINE.sudoku.make(level); s={level:level,puzzle:p.puzzle,solution:p.solution,cells:p.puzzle.slice(),notes:{},mistakes:0,hints:0,ms:0,done:false,id:Date.now().toString(36)}; gSdkSave(s); }
+  if(!s){ return gShowLobby(); }
+  SDK.s=s; SDK.sel=-1; SDK.started=Date.now();
+  gEl("gTitle").textContent="🔢 Sudoku · "+BOTLV[s.level];
+  gSdkRender();
+  SDK.tick=setInterval(function(){ if(G.view!=="sudoku"||gEl("gamePanel").hidden||SDK.s.done){ return; } var t=gEl("sdkTime"); if(t) t.textContent=gSdkClock(gSdkMs()); }, 1000);
+}
+function gSdkMs(){ return (SDK.s.ms||0)+(SDK.s.done?0:Date.now()-SDK.started); }
+function gSdkCommitTime(){ SDK.s.ms=gSdkMs(); SDK.started=Date.now(); gSdkSave(SDK.s); }
+(function(){ var st=document.createElement("style"); st.textContent=
+  ".sdk{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);width:min(432px,88vw);aspect-ratio:1;border:3px solid #1e1b4b;border-radius:10px;overflow:hidden;background:#fff;user-select:none}"+
+  ".sdkc{display:flex;align-items:center;justify-content:center;border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;font:700 min(24px,5vw) Inter,sans-serif;color:#4338ca;cursor:pointer;position:relative}"+
+  ".sdkc.g{color:#0f172a}.sdkc.c3{border-right:2px solid #1e1b4b}.sdkc.r3{border-bottom:2px solid #1e1b4b}"+
+  ".sdkc.peer{background:#eef2ff}.sdkc.same{background:#c7d2fe}.sdkc.sel{background:#a5b4fc}.sdkc.bad{color:#dc2626;background:#fee2e2}"+
+  ".sdkc .nt{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font:600 min(9px,2vw) Inter,sans-serif;color:#64748b}.sdkc .nt span{display:flex;align-items:center;justify-content:center}"+
+  ".sdkpad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}.sdkpad button{border:0;background:#eef2ff;color:#3730a3;border-radius:10px;padding:10px 0;font:800 18px Inter,sans-serif;cursor:pointer}"+
+  ".sdkpad button.on{background:#4338ca;color:#fff}.sdkpad button.dim{opacity:.35}.sdkpad .w{font-size:12px}";
+  document.head.appendChild(st); })();
+function gSdkRender(){
+  var s=SDK.s, sel=SDK.sel, selV=sel>=0?s.cells[sel]:0, counts={};
+  s.cells.forEach(function(v){ if(v) counts[v]=(counts[v]||0)+1; });
+  var h='<div class="sdk" id="sdkGrid">';
+  for(var i=0;i<81;i++){
+    var r=(i/9)|0,c=i%9,v=s.cells[i],giv=!!s.puzzle[i], cls="sdkc"+(giv?" g":"")+(c%3===2&&c<8?" c3":"")+(r%3===2&&r<8?" r3":"");
+    if(sel>=0){ var sr=(sel/9)|0,sc=sel%9; if(i===sel) cls+=" sel"; else if(selV&&v===selV) cls+=" same"; else if(r===sr||c===sc||(((r/3)|0)===((sr/3)|0)&&((c/3)|0)===((sc/3)|0))) cls+=" peer"; }
+    if(v&&!giv&&v!==s.solution[i]) cls+=" bad";
+    var inner=v?String(v):"";
+    if(!v&&s.notes[i]&&s.notes[i].length){ inner='<span class="nt">'+[1,2,3,4,5,6,7,8,9].map(function(n){ return '<span>'+(s.notes[i].indexOf(n)>=0?n:"")+'</span>'; }).join("")+'</span>'; }
+    h+='<div class="'+cls+'" data-c="'+i+'">'+inner+'</div>';
+  }
+  h+='</div><div class="sdkpad">'+[1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-n="'+n+'" class="'+((counts[n]||0)>=9?'dim':'')+'">'+n+'</button>'; }).join("")+
+    '<button type="button" data-n="0" class="w">⌫ Erase</button></div>'+
+    '<div class="sdkpad" style="grid-template-columns:repeat(2,1fr)"><button type="button" id="sdkNotes" class="w'+(SDK.notes?' on':'')+'">✏️ Notes '+(SDK.notes?'ON':'OFF')+'</button><button type="button" id="sdkHint" class="w">💡 Hint</button></div>';
+  var status=s.done?"🎉 Solved in "+gSdkClock(s.ms)+"!":"⏱ <span id=\"sdkTime\">"+gSdkClock(gSdkMs())+"</span>";
+  var side='<div class="gside"><div class="gstatus" id="gStatus">'+status+'</div><div class="gplayers">Level: <b>'+BOTLV[s.level]+'</b><br>Mistakes: <b>'+s.mistakes+'</b> · Hints: <b>'+s.hints+'</b></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="gbtn" id="sdkNew">New puzzle</button><button type="button" class="gbtn sec" id="gBack">← Games</button></div>'+
+    '<p class="gmsg" id="gGameMsg">'+(s.done?(s.hints?"Hints were used, so this time isn't ranked.":"Your time was sent to the Sudoku leaderboard."):"Tip: type numbers on your keyboard, use arrow keys to move.")+'</p></div>';
+  gEl("gBody").innerHTML='<div class="gplay"><div>'+h+'</div>'+side+'</div>';
+  [].forEach.call(gEl("gBody").querySelectorAll("[data-c]"),function(el){ el.onclick=function(){ SDK.sel=+el.dataset.c; gSdkRender(); }; });
+  [].forEach.call(gEl("gBody").querySelectorAll("[data-n]"),function(el){ el.onclick=function(){ gSdkInput(+el.dataset.n); }; });
+  gEl("sdkNotes").onclick=function(){ SDK.notes=!SDK.notes; gSdkRender(); };
+  gEl("sdkHint").onclick=gSdkHint;
+  gEl("sdkNew").onclick=function(){ gSudoku(s.level); };
+  gEl("gBack").onclick=function(){ gSdkCommitTime(); clearInterval(SDK.tick); gShowLobby(); };
+}
+function gSdkInput(n){
+  var s=SDK.s, i=SDK.sel; if(s.done||i<0||s.puzzle[i]) return;
+  if(SDK.notes&&n){ var a=s.notes[i]||[]; var k=a.indexOf(n); if(k>=0) a.splice(k,1); else a.push(n); s.notes[i]=a; gSdkSave(s); return gSdkRender(); }
+  if(n&&s.cells[i]!==n&&n!==s.solution[i]) s.mistakes++;
+  s.cells[i]=n; delete s.notes[i];
+  if(n&&n===s.solution[i]){ var r=(i/9)|0,c=i%9; Object.keys(s.notes).forEach(function(j){ j=+j; var jr=(j/9)|0,jc=j%9; if(jr===r||jc===c||(((jr/3)|0)===((r/3)|0)&&((jc/3)|0)===((c/3)|0))){ s.notes[j]=(s.notes[j]||[]).filter(function(x){ return x!==n; }); } }); }
+  gSdkCheckDone(); gSdkSave(s); gSdkRender();
+}
+function gSdkHint(){
+  var s=SDK.s; if(s.done) return;
+  var i=SDK.sel; if(i<0||s.puzzle[i]||s.cells[i]===s.solution[i]){ i=-1; for(var k=0;k<81;k++){ if(s.cells[k]!==s.solution[k]){ i=k; break; } } }
+  if(i<0) return; s.cells[i]=s.solution[i]; delete s.notes[i]; s.hints++; SDK.sel=i; gSdkCheckDone(); gSdkSave(s); gSdkRender();
+}
+function gSdkCheckDone(){
+  var s=SDK.s; if(s.done) return;
+  for(var i=0;i<81;i++) if(s.cells[i]!==s.solution[i]) return;
+  s.ms=gSdkMs(); s.done=true; gSdkSave(s); gSound();
+  try{ if(typeof meiCelebrate==="function") meiCelebrate(); }catch(e){}
+  if(!s.hints&&gMe()&&CFG.chatRaw) gSdkRecord(s);
+}
+async function gSdkRecord(s){
+  var k=gMeK(), nick=(curUser&&curUser.nick)||"";
+  try{ if(!(await loadChatToken())) return;
+    await chatPutRetry("lb.json",function(o){ o.sudoku=o.sudoku||{}; o.sudokuSeen=o.sudokuSeen||{}; var key=k+":"+s.id; if(o.sudokuSeen[key]) return false; o.sudokuSeen[key]=1;
+      var keys=Object.keys(o.sudokuSeen); if(keys.length>3000) keys.slice(0,keys.length-3000).forEach(function(x){ delete o.sudokuSeen[x]; });
+      var p=o.sudoku[k]=o.sudoku[k]||{eid:gMe(),best:{},solved:{}}; p.nick=nick||p.nick||""; p.solved[s.level]=(p.solved[s.level]||0)+1;
+      if(!p.best[s.level]||s.ms<p.best[s.level]) p.best[s.level]=s.ms; p.last=Date.now(); },"sudoku");
+  }catch(e){}
+}
+function gSudokuBoard(lb){
+  var box=gEl("gLbBox"), note=gEl("gLbNote"); if(note) note.textContent="Fastest solve per level without hints. Solved = number of puzzles finished.";
+  var all=(lb&&lb.sudoku)||{}, lv=G.sdkLbLv||"medium";
+  var rows=Object.keys(all).map(function(k){ var p=all[k]; return {k:k,eid:p.eid||k,nick:p.nick||nickMap[k]||"",t:(p.best||{})[lv],n:(p.solved||{})[lv]||0}; }).filter(function(r){ return r.t; }).sort(function(a,b){ return a.t-b.t; });
+  var seg='<div class="gseg" id="gSdkLbLv">'+Object.keys(BOTLV).map(function(x){ return '<button type="button" data-k="'+x+'" class="'+(x===lv?'on':'')+'">'+BOTLV[x]+'</button>'; }).join("")+'</div>';
+  var medal=["🥇","🥈","🥉"];
+  box.innerHTML=seg+(rows.length?'<table class="glb"><thead><tr><th>#</th><th>Player</th><th>Best time</th><th>Solved</th></tr></thead><tbody>'+rows.map(function(r,i){ return '<tr class="'+(r.k===gMeK()?'me':'')+'"><td class="rk">'+(medal[i]||(i+1))+'</td><td>'+esc(r.nick||r.eid)+(r.nick?' <span style="color:#94a3b8;font-size:12px">'+esc(r.eid)+'</span>':'')+'</td><td><b>'+gSdkClock(r.t)+'</b></td><td>'+r.n+'</td></tr>'; }).join("")+'</tbody></table>':'<p style="color:#64748b">No '+BOTLV[lv]+' puzzles solved yet.</p>');
+  [].forEach.call(box.querySelectorAll("#gSdkLbLv button"),function(b){ b.onclick=function(){ G.sdkLbLv=b.dataset.k; gSudokuBoard(lb); }; });
+}
+document.addEventListener("keydown",function(e){
+  if(G.view!=="sudoku"||!SDK.s||gEl("gamePanel").hidden) return;
+  var t=e.target&&e.target.tagName; if(t==="INPUT"||t==="TEXTAREA") return;
+  if(/^[1-9]$/.test(e.key)){ gSdkInput(+e.key); e.preventDefault(); }
+  else if(e.key==="Backspace"||e.key==="Delete"||e.key==="0"){ gSdkInput(0); e.preventDefault(); }
+  else if(e.key==="n"||e.key==="N"){ SDK.notes=!SDK.notes; gSdkRender(); }
+  else if(/^Arrow/.test(e.key)){ var i=SDK.sel<0?40:SDK.sel; if(e.key==="ArrowUp") i=(i+72)%81; if(e.key==="ArrowDown") i=(i+9)%81; if(e.key==="ArrowLeft") i=i%9?i-1:i+8; if(e.key==="ArrowRight") i=i%9===8?i-8:i+1; SDK.sel=i; gSdkRender(); e.preventDefault(); }
+});
+
 /* ----- leaderboard (search-only) ----- */
 async function gShowLeaderboard(kind){
   clearInterval(G.poll); G.open=null; G.view="lb"; gEl("gTitle").textContent="🏆 Games Leaderboard";
-  var k=kind&&(kind==="all"||GAMES_ENGINE[kind])?kind:(G.lbKind||"all"); G.lbKind=k;
-  gEl("gBody").innerHTML='<div class="gseg" id="gLbKinds">'+[["all","🏅 Overall"],["chess","♞ Chess"],["dama","⛀ Dama"],["ttt","⭕ Tic-tac-toe"]].map(function(x){ return '<button type="button" data-k="'+x[0]+'" class="'+(x[0]===k?'on':'')+'">'+x[1]+'</button>'; }).join("")+'</div><div id="gLbBox"><p style="color:#64748b">Loading…</p></div>'+
-    '<p style="font-size:12px;color:#64748b;margin-top:10px">Points: win = 3, draw = 1. Tied players are ordered by wins, then fewer losses.</p>';
+  var k=kind&&(kind==="all"||kind==="sudoku"||GAMES_ENGINE[kind])?kind:(G.lbKind||"all"); G.lbKind=k;
+  gEl("gBody").innerHTML='<div class="gseg" id="gLbKinds">'+[["all","🏅 Overall"],["chess","♞ Chess"],["dama","⛀ Dama"],["ttt","⭕ Tic-tac-toe"],["sudoku","🔢 Sudoku"]].map(function(x){ return '<button type="button" data-k="'+x[0]+'" class="'+(x[0]===k?'on':'')+'">'+x[1]+'</button>'; }).join("")+'</div><div id="gLbBox"><p style="color:#64748b">Loading…</p></div>'+
+    '<p style="font-size:12px;color:#64748b;margin-top:10px" id="gLbNote">Points: win = 3, draw = 1. Tied players are ordered by wins, then fewer losses. Games against MeiBot don\'t count.</p>';
   [].forEach.call(gEl("gLbKinds").querySelectorAll("button"),function(b){ b.onclick=function(){ gShowLeaderboard(b.dataset.k); }; });
   var lb=await chatRawJson("lb.json"), players=(lb&&lb.players)||{};
+  if(k==="sudoku") return gSudokuBoard(lb);
   var rows=Object.keys(players).map(function(key){ var pl=players[key], t={w:0,l:0,d:0};
     (k==="all"?["chess","dama","ttt"]:[k]).forEach(function(x){ var s=(pl.stats||{})[x]; if(s){ t.w+=s.w||0; t.l+=s.l||0; t.d+=s.d||0; } });
     return {k:key,eid:pl.eid||key,nick:pl.nick||nickMap[key]||"",w:t.w,l:t.l,d:t.d,pts:t.w*3+t.d,n:t.w+t.l+t.d}; })
