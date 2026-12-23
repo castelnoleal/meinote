@@ -153,6 +153,16 @@ window.addEventListener("message",function(e){
   if(d.op==="set"&&typeof d.k==="string"&&d.k.indexOf("meiscript.")===0){ st[d.k]=d.v; try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(x){} }
   else if(d.op==="load"&&e.source){ try{ e.source.postMessage({type:"meiscript-ls-data",data:st},"*"); }catch(x){} }
 });
+/* ---- Quiz: opened by the portal (shared leaderboard). If the portal doesn't answer (MeiNote opened on its own,
+   or the portal hasn't updated yet), MeiNote opens its own copy of the quiz (scores kept on this PC). ---- */
+var quizAck=false;
+window.addEventListener("message",function(e){ if(e.data&&e.data.type==="meinote-quiz-ack") quizAck=true; });
+window.meiQuiz=function(view){
+  quizAck=false;
+  var inPortal=false; try{ inPortal=window.parent&&window.parent!==window; }catch(x){}
+  if(inPortal){ try{ window.parent.postMessage({type:"meinote-quiz",view:view},"*"); }catch(x){ inPortal=false; } }
+  setTimeout(function(){ if(quizAck) return; try{ if(view==="leaderboard") qzLeaderboard(); else qzOpen(); }catch(x){ banner("The quiz couldn't open — please reopen MeiNote.","",6000); } }, inPortal?700:0);
+};
 /* ---- hidden: type "fireworks" or "celebrate" in the search box to preview the end-of-shift celebration ---- */
 var KW={fx:["fireworks","celebrate"],quiz:["quiz","quizzes","trivia","test","review","practice","leaderboard","high score"]};
 function hint(){
@@ -171,8 +181,9 @@ document.addEventListener("input",function(e){ if(e.target&&e.target.id==="kbSea
 document.addEventListener("click",function(e){
   var b=e.target.closest&&e.target.closest("#meiGameHint [data-v]"); if(!b) return;
   if(b.dataset.v==="fx"){ celebrateEnd(); return; }
-  try{ if(window.parent&&window.parent!==window) window.parent.postMessage({type:"meinote-quiz",view:b.dataset.v==="quizlb"?"leaderboard":"quiz"},"*"); }catch(x){}
+  meiQuiz(b.dataset.v==="quizlb"?"leaderboard":"quiz");
 });
 })();
 </script>
+<script>/*__QUIZ_STANDALONE__*/</script>
 <!-- ===== MEINOTE FX END ===== -->

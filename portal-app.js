@@ -617,7 +617,7 @@ function chatStatus(k){
   if((Date.now()-last) < 6*60000) return {on:true, active:true, dot:"#16a34a", label:"active on chat now"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.24-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2026.12.24-b";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -998,7 +998,7 @@ $("apChatEnable").onclick=async function(){
 window.addEventListener("message",function(e){ var d=e&&e.data; if(!d)return;
   if(d.type==="meinote-open-chat") openChat(d.eid||"");
   else if(d.type==="meinote-open-admin") openAdminFromAgent();
-  else if(d.type==="meinote-quiz"){ try{ if(d.view==="leaderboard") qzLeaderboard(); else qzOpen(); }catch(x){} }
+  else if(d.type==="meinote-quiz"){ try{ if(e.source) e.source.postMessage({type:"meinote-quiz-ack"},"*"); }catch(x){} try{ if(d.view==="leaderboard") qzLeaderboard(); else qzOpen(); }catch(x){} }
   else if(d.type==="meinote-chat-hide"){ lsSetRaw("meinote.portal.chatbubblehidden", d.hidden?"1":""); signalChat(); }
   else if(d.type==="meinote-feedback") submitFeedback(d);
 });
@@ -1230,6 +1230,7 @@ function qzHome(){
     '<div class="qzrow">'+Object.keys(QZLV).map(function(k){ var L=QZLV[k]; return '<button type="button" class="qzlv'+(k===lv?' on':'')+'" data-lv="'+k+'"><h4>'+L.icon+' '+L.name+'</h4><p>'+L.n+' questions · '+L.sec+' s each</p><p>'+L.opts+' choices · '+L.base+' pts + speed bonus</p><div class="best">Best: '+(best[k]||0)+'</div></button>'; }).join("")+'</div>'+
     '<h4 style="margin:16px 0 4px">Topics <span style="font-weight:500;color:#64748b;font-size:13px">(none selected = all)</span></h4><div class="qzchips" id="qzCats">'+
     Object.keys(cats).sort().map(function(c){ return '<button type="button" data-c="'+esc(c)+'" class="'+(picked[c]?'on':'')+'">'+esc(c)+' · '+cats[c]+'</button>'; }).join("")+'</div>'+
+    (typeof STANDALONE!=="undefined"?'<p style="font-size:12px;color:#b45309;margin:0 0 10px">Scores from this window stay on this PC. Open the quiz from the MeiNote portal (🧠 Quiz button) to post them to the leaderboard.</p>':'')+
     '<button type="button" class="qzbtn" id="qzGo">Start quiz ▶</button> <span style="font-size:12px;color:#64748b;margin-left:8px">Tip: press 1–5 to answer.</span>';
   qzEl("qzBody").innerHTML=h;
   [].forEach.call(document.querySelectorAll("#qzBody [data-lv]"),function(b){ b.onclick=function(){ qzLs("level",b.dataset.lv); qzHome(); }; });
