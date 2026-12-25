@@ -20,13 +20,13 @@
   },
   "swamp": {
    "op": 18,
-   "zoom": 55,
+   "zoom": 103,
    "x": 50,
-   "y": 69,
-   "fit": "cover",
+   "y": 0,
+   "fit": "contain",
    "hideFlowers": false,
    "img": "bg/swamp-1798157927724.png"
   }
  },
- "ts": 1798157930705
+ "ts": 1798158190240
 }
