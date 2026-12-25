@@ -17,6 +17,7 @@ RAMPS = {
  "blue":   ["eff6ff","dbeafe","bfdbfe","93c5fd","60a5fa","3b82f6","2563eb","1d4ed8","1e40af","1e3a8a","172554"],
  "amber":  ["fffbeb","fef3c7","fde68a","fcd34d","fbbf24","f59e0b","d97706","b45309","92400e","78350f","451a03"],
  "yellow": ["fefce8","fef9c3","fef08a","fde047","facc15","eab308","ca8a04","a16207","854d0e","713f12","422006"],
+ "swamp":  ["eaf6fb","d4edf7","b0ddf0","88c9e6","62b3d8","4199c4","317ca7","2a6189","254b6e","1f3b59","13243b"],
  "orange": ["fff7ed","ffedd5","fed7aa","fdba74","fb923c","f97316","ea580c","c2410c","9a3412","7c2d12","431407"],
 }
 def rgbtuple(h): return (int(h[0:2],16),int(h[2:4],16),int(h[4:6],16))
@@ -103,6 +104,16 @@ EGG = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
     '<g transform="translate(50 56) rotate(18)" fill="#d98a0b"><ellipse cx="0" cy="3" rx="4.6" ry="5.2"/><ellipse cx="-5" cy="-4.5" rx="1.9" ry="3.4" transform="rotate(-24 -5 -4.5)"/><ellipse cx="0" cy="-6.6" rx="1.9" ry="3.6"/><ellipse cx="5" cy="-4.5" rx="1.9" ry="3.4" transform="rotate(24 5 -4.5)"/></g>'
     '</symbol>')
 
+
+LILY = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
+    '<ellipse cx="32" cy="62" rx="24" ry="5" fill="#88c9e6" opacity=".45"/>'
+    '<path d="M32 30 C46 30 56 38 56 48 C56 58 45 64 32 64 C19 64 8 58 8 48 C8 39 17 31 29 30 L32 47 Z" fill="#7cc4a4" stroke="#3f8f73" stroke-width="2"/>'
+    '<path d="M32 47 L20 41 M32 47 L22 56 M32 47 L44 57 M32 47 L48 44" stroke="#3f8f73" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>'
+    '<circle cx="22" cy="20" r="7" fill="#eaf6fb" fill-opacity=".55" stroke="#62b3d8" stroke-width="1.8"/><circle cx="19.5" cy="17.5" r="1.8" fill="#fff"/>'
+    '<circle cx="40" cy="12" r="4.5" fill="#eaf6fb" fill-opacity=".55" stroke="#62b3d8" stroke-width="1.6"/><circle cx="38.6" cy="10.6" r="1.1" fill="#fff"/>'
+    '<circle cx="47" cy="24" r="3" fill="#eaf6fb" fill-opacity=".55" stroke="#9b8ec7" stroke-width="1.4"/>'
+    '</symbol>')
+
 # Skin-specific style layers (added just before </head>)
 EGG_PINK = (EGG.replace("#f3d27a","#f9b8d3").replace("#fff4c9","#ffe8f2").replace("#e5a91a","#ec4f96")
             .replace("#f6b73c","#f9a8d4").replace("#d98a0b","#db2777"))
@@ -143,6 +154,49 @@ EXTRA_CSS["strawberry"] = (EXTRA_CSS["yellow"]
     .replace("border:2px dashed #f6c94c","border:2px dashed #f472b6").replace(".mei-section{color:#a16207!important}",".mei-section{color:#be185d!important}")
     .replace("::selection{background:#fde047}","::selection{background:#fbcfe8}").replace("background:#1f1606!important","background:#1f0a14!important"))
 
+EXTRA_CSS["swamp"] = """<style id="mei-skin-swamp">
+/* Swamp Splash skin: soft aqua + deep navy, pale blue-grey belly tones, lilac accents, gentle water motion */
+:root{--sw-ink:#13243b;--sw-navy:#254b6e;--sw-aqua:#62b3d8;--sw-aqua2:#88c9e6;--sw-belly:#e3edf3;--sw-mist:#f3f8fb;--sw-lilac:#9b8ec7;--sw-edge:#1f3b59}
+body{font-family:"Nunito","Quicksand","Varela Round","Segoe UI Rounded","Segoe UI",system-ui,sans-serif!important;background:linear-gradient(180deg,#dcebf3,#e9f2f7 40%,#e3edf3)!important}
+#meiRight,.bg-slate-50{background:var(--sw-mist)!important}
+/* rising bubbles behind everything */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.6;
+  background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.95) 0 2px,rgba(136,201,230,.55) 3px,transparent 7px),
+    radial-gradient(circle at 30% 30%,rgba(255,255,255,.9) 0 1.5px,rgba(98,179,216,.45) 2.5px,transparent 5px),
+    radial-gradient(circle at 30% 30%,rgba(255,255,255,.9) 0 2.5px,rgba(155,142,199,.35) 4px,transparent 10px);
+  background-size:260px 340px,190px 260px,420px 520px;background-position:20px 0,120px 60px,60px 200px;animation:swBubbles 28s linear infinite}
+@keyframes swBubbles{to{background-position:20px -340px,120px -460px,60px -320px}}
+/* header: navy-to-aqua with a slowly rolling wave along the bottom */
+#meiHeader{background:linear-gradient(135deg,#1f3b59,#2a6189 45%,#4199c4)!important;position:relative;overflow:hidden;box-shadow:inset 0 -5px 0 rgba(19,36,59,.25)}
+#meiHeader::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:18px;pointer-events:none;opacity:.55;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 18'%3E%3Cpath d='M0 9 Q15 0 30 9 T60 9 T90 9 T120 9 V18 H0Z' fill='%23b0ddf0'/%3E%3C/svg%3E") repeat-x;background-size:120px 18px;animation:swWave 9s linear infinite}
+@keyframes swWave{to{background-position:120px 0}}
+/* inputs: rounded, pale, aqua ripple on focus */
+.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:16px!important;border:2px solid #b0ddf0!important;background:#fbfdfe!important;transition:box-shadow .25s,border-color .25s!important}
+.inp:focus,input:focus,select:focus,textarea:focus{border-color:var(--sw-aqua)!important;box-shadow:0 0 0 4px rgba(98,179,216,.28),0 0 0 9px rgba(98,179,216,.10)!important;outline:none}
+/* buttons: chunky pebbles that press down, with a water ripple */
+#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{position:relative;overflow:hidden;border-radius:999px!important;font-weight:800!important;box-shadow:0 5px 0 var(--sw-edge),0 10px 18px rgba(31,59,89,.22)!important;transition:transform .08s,box-shadow .08s,filter .2s!important}
+#meiGenerate:active,button.rounded-lg:active,button.rounded:active,button.rounded-xl:active{transform:translateY(4px)!important;box-shadow:0 1px 0 var(--sw-edge)!important}
+#meiGenerate::after,button.rounded-lg::after,button.rounded::after,button.rounded-xl::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.85);transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none}
+#meiGenerate:active::after,button.rounded-lg:active::after,button.rounded:active::after,button.rounded-xl:active::after{animation:swRipple .55s ease-out}
+@keyframes swRipple{0%{transform:translate(-50%,-50%) scale(0);opacity:.9}100%{transform:translate(-50%,-50%) scale(14);opacity:0}}
+#meiGenerate{background:linear-gradient(110deg,#4199c4 0%,#62b3d8 40%,#9fd6ee 50%,#62b3d8 60%,#4199c4 100%)!important;background-size:250% 100%!important;color:#fff!important;font-size:16px!important;text-shadow:0 1px 0 rgba(19,36,59,.35);animation:swShimmer 6s ease-in-out infinite}
+@keyframes swShimmer{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+#meiGenerate:hover{filter:brightness(1.05)}
+/* floating buttons bob gently, like they're floating on water */
+#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:radial-gradient(circle at 35% 30%,#9fd6ee,#4199c4 70%)!important;color:#fff!important;box-shadow:0 5px 0 var(--sw-edge),0 12px 22px rgba(31,59,89,.3)!important;animation:swBob 4.5s ease-in-out infinite}
+#meiHistoryBtn{animation-delay:-1.5s}#meiHelpBtn{animation-delay:-3s}#meiAdminBtn{animation-delay:-2.2s}
+#meiChatBtn:hover,#meiHistoryBtn:hover,#meiHelpBtn:hover,#meiAdminBtn:hover{animation-play-state:paused;transform:translateY(-3px) scale(1.06)}
+@keyframes swBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-2deg)}}
+.mei-guide{background:#eef5f9!important;border:2px dashed var(--sw-aqua2);border-radius:18px!important}
+.mei-section{color:#6d5fa6!important}
+#outputArea{border-radius:20px!important}
+.rounded-2xl,.rounded-xl,.shadow-lg{border-radius:22px!important}
+::selection{background:#b0ddf0}
+.dark body{background:linear-gradient(180deg,#0e1a2a,#13243b)!important}.dark #meiRight{background:#0f1d2e!important}
+@media (prefers-reduced-motion:reduce){body::before,#meiHeader::after,#meiGenerate,#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{animation:none!important}}
+</style>"""
+
 FLOWERS = {
  "pink":   TULIP,
  "red":    rose("#e2566e","#c42f49","#7a0e1f"),
@@ -151,6 +205,7 @@ FLOWERS = {
  "amber":  SUNFLOWER,
  "yellow": EGG,
  "strawberry": EGG_PINK,
+ "swamp": LILY,
  "blue":   FORGETMENOT,
 }
 
@@ -197,6 +252,7 @@ OUT = {  # theme -> output filename
  "blue":"index_openers_bluebell.html",
  "yellow":"index_openers_butterdino.html",
  "strawberry":"index_openers_strawberrydino.html",
+ "swamp":"index_openers_swampsplash.html",
 }
 for theme,fname in OUT.items():
     t = BASE[:CONTAINER_SPAN[0]] + flower_block(theme) + BASE[CONTAINER_SPAN[1]:]
