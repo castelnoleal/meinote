@@ -17,7 +17,16 @@
    "fit": "cover",
    "hideFlowers": false,
    "img": "bg/strawberry-1797619086642.png"
+  },
+  "swamp": {
+   "op": 18,
+   "zoom": 55,
+   "x": 50,
+   "y": 69,
+   "fit": "cover",
+   "hideFlowers": false,
+   "img": "bg/swamp-1798157927724.png"
   }
  },
- "ts": 1797619089316
+ "ts": 1798157930705
 }
