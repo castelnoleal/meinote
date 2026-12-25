@@ -114,6 +114,14 @@ LILY = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
     '<circle cx="47" cy="24" r="3" fill="#eaf6fb" fill-opacity=".55" stroke="#9b8ec7" stroke-width="1.4"/>'
     '</symbol>')
 
+
+DROP = ('<symbol id="meiTulip" viewBox="0 0 64 72">'
+    '<ellipse cx="32" cy="66" rx="14" ry="3" fill="#7f1d1d" opacity=".5"/>'
+    '<path d="M32 6 C36 20 50 32 50 46 C50 57 42 64 32 64 C22 64 14 57 14 46 C14 32 28 20 32 6 Z" fill="#9f1222" stroke="#4c0510" stroke-width="2"/>'
+    '<path d="M24 44 C24 37 28 31 31 27" fill="none" stroke="#f87171" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
+    '<circle cx="47" cy="16" r="3.4" fill="#b91c1c" opacity=".8"/><circle cx="17" cy="22" r="2.2" fill="#b91c1c" opacity=".7"/>'
+    '</symbol>')
+
 # Skin-specific style layers (added just before </head>)
 EGG_PINK = (EGG.replace("#f3d27a","#f9b8d3").replace("#fff4c9","#ffe8f2").replace("#e5a91a","#ec4f96")
             .replace("#f6b73c","#f9a8d4").replace("#d98a0b","#db2777"))
@@ -197,6 +205,50 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 @media (prefers-reduced-motion:reduce){body::before,#meiHeader::after,#meiGenerate,#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{animation:none!important}}
 </style>"""
 
+EXTRA_CSS["crimson"] = """<script>document.documentElement.classList.add('dark');</script>
+<style id="mei-skin-crimson">
+/* Crimson Eclipse skin: near-black surfaces, blood-red accents, dripping header, eerie motion. Always dark. */
+:root{--cr-bg:#0b0a0c;--cr-card:#121014;--cr-card2:#18141a;--cr-line:#3a141b;--cr-red:#b91c1c;--cr-red2:#dc2626;--cr-blood:#7f0d16;--cr-text:#e7dfe1;--cr-dim:#9c8f93}
+html,body{background:radial-gradient(ellipse at 50% -10%,#2a070c 0%,#0b0a0c 55%) fixed,#0b0a0c!important;color:var(--cr-text)!important;font-family:"Inter","Segoe UI",system-ui,sans-serif!important}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%);animation:crBreath 7s ease-in-out infinite}
+@keyframes crBreath{0%,100%{opacity:.85}50%{opacity:1}}
+#meiRight,.bg-slate-50,.bg-white,.dark .bg-slate-900,.dark .bg-slate-800,.dark .bg-gray-900,.dark .bg-gray-800{background:var(--cr-card)!important}
+.rounded-2xl,.shadow-lg{border-color:var(--cr-line)!important}
+label,.text-slate-500,.text-slate-600,.text-gray-500,.text-gray-600{color:var(--cr-dim)!important}
+/* header: black to dried-blood red, slow drips along the bottom, title with a faint glitch */
+#meiHeader{background:linear-gradient(135deg,#050405,#1c0508 45%,#4a0a12)!important;position:relative;overflow:visible!important;box-shadow:0 6px 30px rgba(127,13,22,.45)!important;border-bottom:1px solid #5a0d16}
+#meiHeader::after{content:"";position:absolute;left:0;right:0;top:100%;height:26px;pointer-events:none;z-index:3;transform-origin:top;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 26'%3E%3Cpath d='M0 0H240V3C232 3 231 9 228 9S225 3 214 3C206 3 205 18 201 18S197 3 186 3C176 3 175 7 172 7S168 3 152 3C146 3 145 24 140 24S135 3 126 3C114 3 113 11 110 11S106 3 92 3C84 3 83 15 79 15S75 3 62 3C52 3 51 8 48 8S44 3 33 3C26 3 25 21 20 21S15 3 8 3H0Z' fill='%234a0a12'/%3E%3C/svg%3E") repeat-x;background-size:240px 26px;animation:crDrip 6s ease-in-out infinite}
+@keyframes crDrip{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.35)}}
+#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{text-shadow:0 0 12px rgba(220,38,38,.55);animation:crGlitch 9s infinite}
+@keyframes crGlitch{0%,92%,100%{text-shadow:0 0 12px rgba(220,38,38,.55);transform:none}93%{text-shadow:-2px 0 #dc2626,2px 0 #450a0a;transform:translateX(1px)}94%{text-shadow:2px 0 #dc2626,-2px 0 #000;transform:translateX(-1px)}95%{text-shadow:0 0 12px rgba(220,38,38,.55);transform:none}}
+/* inputs */
+.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{background:#0f0d10!important;color:var(--cr-text)!important;border:1px solid var(--cr-line)!important;border-radius:10px!important;transition:box-shadow .25s,border-color .25s!important}
+.inp:focus,input:focus,select:focus,textarea:focus{border-color:var(--cr-red2)!important;box-shadow:0 0 0 3px rgba(185,28,28,.30),0 0 18px rgba(220,38,38,.25)!important;outline:none}
+input::placeholder,textarea::placeholder{color:#6b5d61!important}
+select option{background:#121014;color:#e7dfe1}
+/* buttons: black with a crimson edge, glow on hover, press down, red ripple */
+#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{position:relative;overflow:hidden;border-radius:10px!important;font-weight:800!important;letter-spacing:.03em;background:#141015!important;color:#f3e9eb!important;border:1px solid #5a0d16!important;box-shadow:0 3px 0 #000,0 0 0 rgba(220,38,38,0)!important;transition:transform .08s,box-shadow .25s,border-color .25s!important}
+#meiGenerate:hover,button.rounded-lg:hover,button.rounded:hover,button.rounded-xl:hover{border-color:#dc2626!important;box-shadow:0 3px 0 #000,0 0 16px rgba(220,38,38,.45)!important}
+#meiGenerate:active,button.rounded-lg:active,button.rounded:active,button.rounded-xl:active{transform:translateY(2px)!important;box-shadow:0 1px 0 #000!important}
+#meiGenerate::after,button.rounded-lg::after,button.rounded::after,button.rounded-xl::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:rgba(220,38,38,.55);transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none}
+#meiGenerate:active::after,button.rounded-lg:active::after,button.rounded:active::after,button.rounded-xl:active::after{animation:crSplash .5s ease-out}
+@keyframes crSplash{0%{transform:translate(-50%,-50%) scale(0);opacity:.9}100%{transform:translate(-50%,-50%) scale(16);opacity:0}}
+#meiGenerate{background:linear-gradient(180deg,#b91c1c,#7f0d16)!important;border-color:#dc2626!important;font-size:16px!important;text-transform:uppercase;animation:crPulse 2.4s ease-in-out infinite}
+@keyframes crPulse{0%,100%{box-shadow:0 3px 0 #2b0306,0 0 0 rgba(220,38,38,0)}12%{box-shadow:0 3px 0 #2b0306,0 0 22px rgba(220,38,38,.6)}24%{box-shadow:0 3px 0 #2b0306,0 0 6px rgba(220,38,38,.2)}36%{box-shadow:0 3px 0 #2b0306,0 0 20px rgba(220,38,38,.55)}}
+/* floating buttons: dark orbs with a beating red ring */
+#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:radial-gradient(circle at 35% 30%,#3a0a10,#0b0a0c 70%)!important;color:#fca5a5!important;border:1px solid #7f0d16!important;animation:crRing 3s ease-in-out infinite}
+#meiHistoryBtn{animation-delay:-1s}#meiHelpBtn{animation-delay:-2s}
+@keyframes crRing{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.0),0 8px 20px rgba(0,0,0,.6)}50%{box-shadow:0 0 0 6px rgba(220,38,38,.18),0 8px 20px rgba(0,0,0,.6)}}
+.mei-guide{background:#140c0f!important;border:1px dashed #7f1d1d!important;color:var(--cr-text)!important;border-radius:12px!important}
+.mei-section{color:#f87171!important}
+#outputArea{background:#0f0d10!important;color:#f3e9eb!important;border-color:var(--cr-line)!important}
+.mei-empty,.dark .mei-line.mei-empty{background:#2a0b10!important;border-left-color:#dc2626!important}.has-empty{color:#f87171!important}
+::selection{background:#7f0d16;color:#fff}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#0b0a0c}::-webkit-scrollbar-thumb{background:#4a0a12;border-radius:8px}::-webkit-scrollbar-thumb:hover{background:#7f0d16}
+@media (prefers-reduced-motion:reduce){body::before,#meiHeader::after,#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl,#meiGenerate,#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{animation:none!important}}
+</style>"""
+
 FLOWERS = {
  "pink":   TULIP,
  "red":    rose("#e2566e","#c42f49","#7a0e1f"),
@@ -206,6 +258,7 @@ FLOWERS = {
  "yellow": EGG,
  "strawberry": EGG_PINK,
  "swamp": LILY,
+ "crimson": DROP,
  "blue":   FORGETMENOT,
 }
 
@@ -253,10 +306,11 @@ OUT = {  # theme -> output filename
  "yellow":"index_openers_butterdino.html",
  "strawberry":"index_openers_strawberrydino.html",
  "swamp":"index_openers_swampsplash.html",
+ "crimson":"index_openers_crimsoneclipse.html",
 }
 for theme,fname in OUT.items():
     t = BASE[:CONTAINER_SPAN[0]] + flower_block(theme) + BASE[CONTAINER_SPAN[1]:]
-    t = swap_ramp(t, {"strawberry":"pink"}.get(theme, theme))      # identity for pink (and the pink playful skin)
+    t = swap_ramp(t, {"strawberry":"pink","crimson":"red"}.get(theme, theme))      # identity for pink (and the pink playful skin)
     t = css_bigger(t)
     if theme in EXTRA_CSS:
         k = t.index("</head>"); t = t[:k] + EXTRA_CSS[theme] + "\n" + t[k:]
