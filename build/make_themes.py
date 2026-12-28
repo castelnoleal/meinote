@@ -366,7 +366,7 @@ FLOWERS = {
  "red":    rose("#e2566e","#c42f49","#7a0e1f"),
  "purple": rose("#bd73d8","#9d3fc4","#4c1478"),
  "orange": rose("#f0894a","#d9631f","#7a2c0c"),
- "amber":  SUNFLOWER,
+ "amber":  SUNFLOWER_MOTIF,
  "yellow": EGG,
  "strawberry": EGG_PINK,
  "swamp": LILY,

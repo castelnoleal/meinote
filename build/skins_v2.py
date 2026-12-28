@@ -27,6 +27,7 @@ FX_JS = r'''<script>(function(C){
       o.animate(steps,{duration:dur,easing:"linear",fill:"forwards"});
       if(k.spin) i.animate([{transform:"rotate(0) scale(1)"},{transform:"rotate("+(k.spin*(Math.random()<.5?-1:1))+"deg) scale("+(k.mode==="fall"?.8:1)+")"}],{duration:dur,easing:"linear",fill:"forwards"});
       if(k.wobble) i.animate([{transform:"rotate(-12deg)"},{transform:"rotate(12deg)"}],{duration:rnd(900,1600),direction:"alternate",iterations:Infinity,easing:"ease-in-out"});
+      if(k.flap) i.animate([{transform:"scaleX(1)"},{transform:"scaleX(.25)"}],{duration:rnd(160,260),direction:"alternate",iterations:Infinity,easing:"ease-in-out"});
       if(k.flicker) i.animate([{opacity:.75},{opacity:1}],{duration:rnd(500,1100),direction:"alternate",iterations:Infinity});
       setTimeout(function(){ o.remove(); },dur+200);
     }
@@ -276,3 +277,80 @@ body{font-family:"Nunito","Quicksand","Varela Round","Comic Neue","Segoe UI Roun
             "cloud": {"mode": "slide", "imgs": [J(CLOUDD)], "min": 60, "max": 90, "dmin": 18, "dmax": 26, "every": 9000, "start": 1, "op": .9},
             "parade": {"mode": "slide", "imgs": [J(B1), J(B2), J(B3), J(PAWD)], "min": 36, "max": 50, "dmin": 7, "dmax": 10, "every": 99999999, "burst": 6, "burstEvery": 22000, "wobble": True}}})
 HONEY_MOTIF = '<symbol id="meiTulip" viewBox="0 0 100 100">' + B2[B2.index('>')+1:-6] + '</symbol>'
+
+# ================= SUNFLOWER FIELD (amber slot) — layered sunflowers, swaying stalks, flapping butterflies =================
+import math as _m
+def sunflower(r=50, petals=22, c1="#facc15", c2="#f59e0b", seed="#5b3a1a"):
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="sc" cx="45%" cy="40%"><stop offset="0" stop-color="#8a5a2b"/><stop offset=".7" stop-color="' + seed + '"/><stop offset="1" stop-color="#2e1a0b"/></radialGradient>'
+           '<linearGradient id="pt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a3"/><stop offset=".55" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>']
+    for layer, (L, W, off) in enumerate(((46, 7.5, 0), (40, 7, 360 / petals / 2))):
+        for i in range(petals):
+            a = i * 360 / petals + off
+            out.append('<path transform="rotate(%.1f 50 50)" d="M50 50 C%.1f %.1f %.1f %.1f 50 %.1f C%.1f %.1f %.1f %.1f 50 50 Z" fill="url(#pt)" stroke="#d97706" stroke-width=".8" opacity="%s"/>' %
+                       (a, 50 - W, 50 - L * .45, 50 - W * .6, 50 - L * .9, 50 - L, 50 + W * .6, 50 - L * .9, 50 + W, 50 - L * .45, "1" if layer else ".9"))
+    out.append('<circle cx="50" cy="50" r="17" fill="url(#sc)" stroke="#3b2410" stroke-width="1.2"/>')
+    for i in range(110):                      # golden-angle seed spiral
+        rr = 1.55 * _m.sqrt(i); th = i * 137.508 * _m.pi / 180
+        if rr > 15.5: break
+        out.append('<circle cx="%.2f" cy="%.2f" r="%.2f" fill="%s"/>' % (50 + rr * _m.cos(th), 50 + rr * _m.sin(th), .55 + rr * .03, "#c08a3e" if i % 3 else "#e0b35a"))
+    out.append('<ellipse cx="44" cy="43" rx="6" ry="3.5" fill="#fff" opacity=".18"/></svg>')
+    return "".join(out)
+SUN = sunflower(); SUN_IN = SUN[SUN.index('>')+1:-6]
+def stalk(h=420, flip=False):
+    sx = -1 if flip else 1
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 %d">' % h +
+      '<path d="M80 %d C76 %d 92 %d 82 120" stroke="#4d7c0f" stroke-width="9" fill="none" stroke-linecap="round"/>' % (h, h * .7, h * .45) +
+      '<path d="M82 %d C40 %d 22 %d 18 %d C46 %d 70 %d 82 %d Z" fill="#65a30d" stroke="#3f6212" stroke-width="2"/>' % (h * .62, h * .6, h * .52, h * .44, h * .46, h * .52, h * .58) +
+      '<path d="M82 %d C120 %d 142 %d 146 %d C118 %d 94 %d 82 %d Z" fill="#84cc16" stroke="#3f6212" stroke-width="2"/>' % (h * .42, h * .41, h * .33, h * .24, h * .27, h * .33, h * .38) +
+      '<g transform="translate(14 8) scale(1.32)">' + SUN_IN + '</g></svg>')
+def butterfly(c1, c2, body="#3b2410", spots="#fff"):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">'
+      '<path d="M40 30 C30 6 6 0 4 14 C2 28 18 34 38 33 Z" fill="%s" stroke="%s" stroke-width="2"/>' % (c1, body) +
+      '<path d="M40 30 C50 6 74 0 76 14 C78 28 62 34 42 33 Z" fill="%s" stroke="%s" stroke-width="2"/>' % (c1, body) +
+      '<path d="M39 34 C24 36 10 46 16 56 C22 64 34 52 39 40 Z" fill="%s" stroke="%s" stroke-width="2"/>' % (c2, body) +
+      '<path d="M41 34 C56 36 70 46 64 56 C58 64 46 52 41 40 Z" fill="%s" stroke="%s" stroke-width="2"/>' % (c2, body) +
+      '<circle cx="18" cy="16" r="4" fill="%s" opacity=".8"/><circle cx="62" cy="16" r="4" fill="%s" opacity=".8"/><circle cx="24" cy="50" r="2.6" fill="%s" opacity=".8"/><circle cx="56" cy="50" r="2.6" fill="%s" opacity=".8"/>' % (spots, spots, spots, spots) +
+      '<ellipse cx="40" cy="36" rx="3.2" ry="15" fill="%s"/><path d="M39 22 C36 14 32 10 28 8 M41 22 C44 14 48 10 52 8" stroke="%s" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>' % (body, body))
+BF = [butterfly("#fb923c", "#f97316"), butterfly("#60a5fa", "#a78bfa"), butterfly("#f9a8d4", "#f472b6"), butterfly("#fde047", "#facc15", spots="#78350f"), butterfly("#86efac", "#34d399")]
+PETAL_Y = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 60"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a3"/><stop offset=".6" stop-color="#facc15"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><path d="M15 58 C3 44 2 18 15 2 C28 18 27 44 15 58 Z" fill="url(#g)" stroke="#d97706" stroke-width="1.2"/><path d="M15 54 V8" stroke="#eab308" stroke-width="1"/></svg>'
+EXTRA_CSS["amber"] = """<style id="mei-skin-sunflower">
+/* Sunflower Field: sunny gold, sky-blue accents, layered sunflowers with seed spirals, swaying stalks, flapping butterflies */
+body{font-family:"Nunito","Quicksand","Segoe UI Rounded","Segoe UI",system-ui,sans-serif!important;background:radial-gradient(circle at 85% -10%,rgba(253,224,71,.55),transparent 45%),linear-gradient(180deg,#e0f2fe 0,#fef9c3 38%,#fef3c7 70%,#fde68a)!important;background-attachment:fixed!important}
+#meiRight,.bg-slate-50{background:rgba(255,252,240,.94)!important}
+.rounded-2xl,.shadow-lg{box-shadow:0 18px 46px rgba(180,110,10,.2),0 0 0 3px #fcd34d!important;border-radius:24px!important}
+#meiHeader{background:linear-gradient(120deg,#d97706,#f59e0b 40%,#facc15 75%,#fde68a)!important;position:relative;overflow:hidden;color:#451a03!important}
+#meiHeader *{color:#451a03!important}
+#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{text-shadow:0 2px 0 rgba(255,243,163,.8)}
+#meiHeader::before{content:"";position:absolute;right:-90px;top:-150px;width:360px;height:360px;pointer-events:none;opacity:.35;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.9) 0 6deg,transparent 6deg 18deg);animation:sfRays 30s linear infinite;-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%)}
+@keyframes sfRays{to{transform:rotate(360deg)}}
+#meiHeader::after{content:"";position:absolute;right:-34px;top:-38px;width:130px;height:130px;pointer-events:none;opacity:.4;z-index:0;background:""" + U(SUN) + """ no-repeat center/contain;animation:sfSpin 24s linear infinite;filter:drop-shadow(0 4px 6px rgba(120,53,15,.35))}
+@keyframes sfSpin{to{transform:rotate(360deg)}}
+.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:14px!important;border:2px solid #fcd34d!important;background:#fffdf5!important;transition:box-shadow .25s,border-color .25s!important}
+.inp:focus,input:focus,select:focus,textarea:focus{border-color:#f59e0b!important;box-shadow:0 0 0 5px rgba(250,204,21,.3),0 0 18px rgba(245,158,11,.3)!important;outline:none}
+#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{position:relative;overflow:visible!important;border-radius:999px!important;font-weight:900!important;background:linear-gradient(180deg,#fde047,#f59e0b)!important;color:#451a03!important;border:2px solid #b45309!important;box-shadow:0 5px 0 #92400e,0 10px 18px rgba(146,64,14,.25)!important;transition:transform .12s,box-shadow .12s!important}
+#meiGenerate::after,button.rounded-lg::after,button.rounded-xl::after{content:"";position:absolute;left:-12px;top:50%;width:28px;height:28px;margin-top:-14px;pointer-events:none;background:""" + U(SUN) + """ no-repeat center/contain;transition:transform .5s}
+#meiGenerate:hover::after,button.rounded-lg:hover::after,button.rounded-xl:hover::after{transform:rotate(180deg) scale(1.2)}
+#meiGenerate:hover,button.rounded-lg:hover,button.rounded:hover,button.rounded-xl:hover{transform:translateY(-2px)}
+#meiGenerate:active,button.rounded-lg:active,button.rounded:active,button.rounded-xl:active{transform:translateY(4px)!important;box-shadow:0 1px 0 #92400e!important}
+#meiGenerate{font-size:17px!important;padding-left:26px!important;background:linear-gradient(110deg,#f59e0b,#facc15 40%,#fff7b0 50%,#facc15 60%,#f59e0b)!important;background-size:250% 100%!important;animation:sfShine 4.5s ease-in-out infinite}
+@keyframes sfShine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:""" + U(SUN) + """ no-repeat center/130%,#facc15!important;color:#fff!important;text-shadow:0 1px 3px #451a03;border:0!important;box-shadow:0 8px 18px rgba(146,64,14,.35)!important;animation:sfNod 4s ease-in-out infinite}
+#meiHistoryBtn{animation-delay:-1.3s}#meiHelpBtn{animation-delay:-2.6s}
+@keyframes sfNod{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg) translateY(-4px)}}
+.mei-guide{background:#fffbea!important;border:2px dashed #f59e0b!important;border-radius:18px!important}
+.mei-section{color:#b45309!important}
+.mfx-decor.st{animation:sfSway 6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sfSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+::selection{background:#fde68a}
+@media (prefers-reduced-motion:reduce){#meiHeader::before,#meiHeader::after,#meiGenerate,#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn,.mfx-decor{animation:none!important}}
+</style>""" + fx({"max": 28,
+  "decor": [{"img": J(stalk(420)), "cls": "st", "css": "left:-24px;bottom:-30px;width:150px;height:400px;filter:drop-shadow(0 6px 8px rgba(63,98,18,.25))"},
+            {"img": J(stalk(320)), "cls": "st", "css": "left:70px;bottom:-40px;width:110px;height:290px;animation-delay:-2s;opacity:.9"},
+            {"img": J(stalk(380, True)), "cls": "st", "css": "right:-20px;bottom:-30px;width:140px;height:360px;animation-delay:-3.5s;filter:drop-shadow(0 6px 8px rgba(63,98,18,.25))"}],
+  "kinds": {"butterfly": {"mode": "slide", "imgs": [J(b) for b in BF], "min": 34, "max": 58, "dmin": 10, "dmax": 16, "every": 2600, "start": 3, "flap": True},
+            "flutter": {"mode": "rise", "imgs": [J(b) for b in BF], "min": 28, "max": 44, "dmin": 12, "dmax": 18, "every": 4200, "start": 1, "flap": True},
+            "petal": {"mode": "fall", "imgs": [J(PETAL_Y)], "min": 16, "max": 28, "dmin": 9, "dmax": 14, "every": 1300, "start": 4, "spin": 420, "op": .95},
+            "bloom": {"mode": "fall", "imgs": [J(SUN)], "min": 34, "max": 56, "dmin": 12, "dmax": 18, "every": 5200, "start": 1, "spin": 260},
+            "swarm": {"mode": "slide", "imgs": [J(b) for b in BF], "min": 30, "max": 48, "dmin": 7, "dmax": 11, "every": 99999999, "burst": 7, "burstEvery": 20000, "flap": True}}})
+SUNFLOWER_MOTIF = '<symbol id="meiTulip" viewBox="0 0 100 100">' + SUN_IN + '</symbol>'
