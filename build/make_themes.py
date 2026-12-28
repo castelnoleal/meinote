@@ -430,7 +430,7 @@ OUT = {  # theme -> output filename
 }
 for theme,fname in OUT.items():
     t = BASE[:CONTAINER_SPAN[0]] + flower_block(theme) + BASE[CONTAINER_SPAN[1]:]
-    t = swap_ramp(t, {"strawberry":"pink","crimson":"red","sakura":"pink","lantern":"purple","bow":"red","honey":"yellow"}.get(theme, theme))      # identity for pink (and the pink playful skin)
+    t = swap_ramp(t, {"strawberry":"pink","crimson":"red","sakura":"pink","lantern":"purple","bow":"red","honey":"amber"}.get(theme, theme))      # identity for pink (and the pink playful skin)
     t = css_bigger(t)
     if theme in EXTRA_CSS:
         k = t.index("</head>"); t = t[:k] + EXTRA_CSS[theme] + "\n" + t[k:]

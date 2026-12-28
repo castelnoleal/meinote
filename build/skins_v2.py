@@ -210,52 +210,69 @@ body{font-family:"Nunito","Quicksand","Varela Round","Segoe UI Rounded","Segoe U
 BOW_MOTIF = ('<symbol id="meiTulip" viewBox="0 0 64 72">' + bow_svg()[bow_svg().index('>')+1:-6].replace('<path d="M50', '<path transform="translate(-18 4) scale(1)" d="M50', 0) + '</symbol>')
 BOW_MOTIF = '<symbol id="meiTulip" viewBox="-18 -4 100 72">' + bow_svg()[bow_svg().index('>')+1:-6] + '</symbol>'
 
-# ================= HONEY BEAR (light yellow, cozy, original art) =================
-PAW = lambda c: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><ellipse cx="30" cy="38" rx="14" ry="12" fill="%s"/><ellipse cx="14" cy="22" rx="6" ry="7.5" fill="%s"/><ellipse cx="25" cy="13" rx="6" ry="7.5" fill="%s"/><ellipse cx="36" cy="13" rx="6" ry="7.5" fill="%s"/><ellipse cx="47" cy="22" rx="6" ry="7.5" fill="%s"/></svg>' % ((c,)*5)
-HONEYDROP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 52"><defs><radialGradient id="h" cx="35%" cy="40%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".55" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></radialGradient></defs><path d="M20 2 C24 14 36 24 36 34 C36 44 29 50 20 50 C11 50 4 44 4 34 C4 24 16 14 20 2 Z" fill="url(#h)" stroke="#b45309" stroke-width="1.5"/><ellipse cx="14" cy="32" rx="3.5" ry="6" fill="#fff" opacity=".55"/></svg>'
-BEE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 44"><ellipse cx="22" cy="10" rx="10" ry="8" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.5" opacity=".9"/><ellipse cx="36" cy="10" rx="10" ry="8" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.5" opacity=".9"/><ellipse cx="30" cy="27" rx="17" ry="13" fill="#facc15" stroke="#422006" stroke-width="2"/><path d="M24 15 V39 M33 14 V40" stroke="#422006" stroke-width="4"/><circle cx="44" cy="24" r="2.2" fill="#422006"/><path d="M13 27 L6 27" stroke="#422006" stroke-width="2"/></svg>'
-POT = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M14 22 C10 34 12 52 32 56 C52 52 54 34 50 22 Z" fill="#c2884a" stroke="#7c4a1e" stroke-width="2"/><rect x="12" y="16" width="40" height="8" rx="4" fill="#a16207" stroke="#7c4a1e" stroke-width="2"/><path d="M16 16 C18 8 46 8 48 16 C44 20 40 14 36 22 C33 16 30 22 27 17 C24 22 20 14 16 16 Z" fill="#fbbf24" stroke="#d97706" stroke-width="1.5"/><path d="M22 34 H42" stroke="#fde68a" stroke-width="3" stroke-linecap="round"/><text x="32" y="47" font-family="Arial Black,Arial" font-weight="900" font-size="10" fill="#fde68a" text-anchor="middle">HONEY</text></svg>'
-HEX = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48"><path d="M14 2 H42 L54 24 L42 46 H14 L2 24 Z" fill="#fde68a" stroke="#f59e0b" stroke-width="3"/><path d="M14 2 H42 L54 24 L42 46 H14 L2 24 Z" fill="#fff7d1" opacity=".5" transform="translate(10 8) scale(.6)"/></svg>'
-COMB_BG = '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="97" viewBox="0 0 56 97"><path d="M28 66 L0 50 V17 L28 1 L56 17 V50 Z M28 97 V66" fill="none" stroke="#f6d77a" stroke-width="1.6" opacity=".55"/></svg>'
+
+# ================= COZY BEARS (pale yellow, doodle-cartoon bears — original characters) =================
+def bearface(fur, muzzle, ear_in, blush="#fca5a5", wink=False):
+    eyes = ('<circle cx="38" cy="50" r="4" fill="#3b2a1a"/>' if not wink else '<path d="M33 50 Q38 46 43 50" stroke="#3b2a1a" stroke-width="3" fill="none" stroke-linecap="round"/>') + '<circle cx="62" cy="50" r="4" fill="#3b2a1a"/>'
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+      '<circle cx="24" cy="26" r="14" fill="%s" stroke="#3b2a1a" stroke-width="3"/><circle cx="24" cy="26" r="7" fill="%s"/>' % (fur, ear_in) +
+      '<circle cx="76" cy="26" r="14" fill="%s" stroke="#3b2a1a" stroke-width="3"/><circle cx="76" cy="26" r="7" fill="%s"/>' % (fur, ear_in) +
+      '<ellipse cx="50" cy="56" rx="36" ry="33" fill="%s" stroke="#3b2a1a" stroke-width="3"/>' % fur + eyes +
+      '<ellipse cx="50" cy="68" rx="15" ry="11" fill="%s" stroke="#3b2a1a" stroke-width="2.5"/>' % muzzle +
+      '<ellipse cx="50" cy="63" rx="5" ry="3.6" fill="#3b2a1a"/><path d="M45 71 Q50 75 55 71" stroke="#3b2a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+      '<ellipse cx="29" cy="64" rx="5" ry="3" fill="%s" opacity=".7"/><ellipse cx="71" cy="64" rx="5" ry="3" fill="%s" opacity=".7"/></svg>' % (blush, blush))
+B1 = bearface("#e9c79a", "#fff3dc", "#f4b8a4")          # caramel
+B2 = bearface("#fde9a9", "#fffaf0", "#f9c6b5", wink=True)  # butter
+B3 = bearface("#cdb4db", "#f6efff", "#f2b6c6")          # lilac
+PAWD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><ellipse cx="30" cy="38" rx="13" ry="11" fill="#fff" stroke="#3b2a1a" stroke-width="2.5"/><circle cx="15" cy="22" r="6" fill="#fff" stroke="#3b2a1a" stroke-width="2.5"/><circle cx="25" cy="13" r="6" fill="#fff" stroke="#3b2a1a" stroke-width="2.5"/><circle cx="36" cy="13" r="6" fill="#fff" stroke="#3b2a1a" stroke-width="2.5"/><circle cx="46" cy="22" r="6" fill="#fff" stroke="#3b2a1a" stroke-width="2.5"/></svg>'
+STARD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50"><path d="M25 4 L31 18 L46 19 L34 29 L38 44 L25 36 L12 44 L16 29 L4 19 L19 18 Z" fill="#fff6c2" stroke="#3b2a1a" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+HEARTD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 46"><path d="M25 42 C9 31 3 22 6 13 C9 5 19 4 25 12 C31 4 41 5 44 13 C47 22 41 31 25 42 Z" fill="#ffd5dc" stroke="#3b2a1a" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+CLOUDD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 50"><path d="M20 44 C6 44 4 28 16 26 C14 12 32 8 38 18 C42 6 64 6 66 20 C80 18 86 34 74 42 Z" fill="#fff" stroke="#3b2a1a" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+def peek(bear):   # a bear peeking up from the bottom edge, paws on the ledge
+    inner = bear[bear.index('>')+1:-6]
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><g transform="translate(10 0)">' + inner + '</g>'
+            '<ellipse cx="34" cy="86" rx="13" ry="9" fill="#fff" stroke="#3b2a1a" stroke-width="3"/><ellipse cx="86" cy="86" rx="13" ry="9" fill="#fff" stroke="#3b2a1a" stroke-width="3"/></svg>')
+DOODLE_BG = '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180"><g fill="none" stroke="#efdf9c" stroke-width="2" stroke-linecap="round"><path d="M20 30 l6 6 l-6 6 l6 6"/><circle cx="130" cy="40" r="5"/><path d="M60 120 q8 -10 16 0 t16 0"/><path d="M150 140 l4 -8 l4 8 l-8 -5 h8 z"/><path d="M95 75 c-5 -6 -12 0 -6 6 l6 6 l6 -6 c6 -6 -1 -12 -6 -6"/></g></svg>'
 EXTRA_CSS["honey"] = """<style id="mei-skin-honey">
-/* Honey Bear: light buttery yellow, warm browns, honeycomb, bear-ear buttons, paw prints, honey drips, bees */
-body{font-family:"Nunito","Quicksand","Varela Round","Segoe UI Rounded","Segoe UI",system-ui,sans-serif!important;background:""" + U(COMB_BG) + """ 0 0/56px 97px,linear-gradient(180deg,#fffbea,#fff5cc 55%,#ffefb3)!important}
-#meiRight,.bg-slate-50{background:rgba(255,253,244,.95)!important}
-.rounded-2xl,.shadow-lg{box-shadow:0 18px 44px rgba(180,120,20,.18),0 0 0 3px #fde68a!important;border-radius:26px!important}
-#meiHeader{background:""" + U('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="70" viewBox="0 0 40 70"><path d="M20 47 L0 36 V12 L20 1 L40 12 V36 Z M20 70 V47" fill="none" stroke="#fff3c4" stroke-width="1.6" opacity=".45"/></svg>') + """ 0 0/40px 70px,linear-gradient(135deg,#f59e0b,#fbbf24 55%,#fde047)!important;position:relative;overflow:visible!important;color:#422006!important}
-#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{color:#422006!important;text-shadow:0 2px 0 #fde68a}
-#meiHeader::after{content:"";position:absolute;left:0;right:0;top:100%;height:26px;pointer-events:none;z-index:3;transform-origin:top;
-  background:""" + U('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 26"><path d="M0 0H200V4C192 4 190 12 186 12S181 4 170 4C162 4 161 22 156 22S150 4 140 4C130 4 129 9 125 9S120 4 105 4C98 4 97 18 92 18S86 4 74 4C64 4 63 11 59 11S54 4 42 4C35 4 34 24 29 24S23 4 14 4H0Z" fill="#fbbf24"/><ellipse cx="156" cy="18" rx="2" ry="3" fill="#fff7cc" opacity=".8"/><ellipse cx="29" cy="20" rx="2" ry="3" fill="#fff7cc" opacity=".8"/></svg>') + """ repeat-x;background-size:200px 26px;animation:hbDrip 5s ease-in-out infinite}
-@keyframes hbDrip{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.4)}}
-.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:16px!important;border:2px solid #f6d77a!important;background:#fffdf5!important;transition:box-shadow .25s,border-color .25s!important}
-.inp:focus,input:focus,select:focus,textarea:focus{border-color:#d97706!important;box-shadow:0 0 0 5px rgba(251,191,36,.3)!important;outline:none}
-/* buttons with little bear ears */
-#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{position:relative;overflow:visible!important;border-radius:20px!important;font-weight:900!important;background:linear-gradient(180deg,#fde68a,#fbbf24)!important;color:#422006!important;border:2px solid #b45309!important;box-shadow:0 5px 0 #92400e,0 10px 18px rgba(146,64,14,.22)!important;transition:transform .12s,box-shadow .12s!important}
-#meiGenerate::before,button.rounded-lg::before,button.rounded-xl::before{content:"";position:absolute;left:12px;right:12px;top:-9px;height:16px;pointer-events:none;z-index:-1;
-  background:radial-gradient(circle at 9px 9px,#7c4a1e 0 5px,#c2884a 5px 8px,transparent 8.5px) left top/18px 18px no-repeat,radial-gradient(circle at 9px 9px,#7c4a1e 0 5px,#c2884a 5px 8px,transparent 8.5px) right top/18px 18px no-repeat;transition:transform .25s}
+/* Cozy Bears: pale lemon-cream yellow, hand-drawn doodle outlines, round cartoon bears (original), playful bounces */
+:root{--cb-ink:#3b2a1a;--cb-bg:#fffbe6;--cb-card:#fffef7;--cb-yel:#fff1a8;--cb-yel2:#ffe98a}
+body{font-family:"Nunito","Quicksand","Varela Round","Comic Neue","Segoe UI Rounded","Segoe UI",system-ui,sans-serif!important;background:""" + U(DOODLE_BG) + """ 0 0/180px 180px,linear-gradient(180deg,#fffdf0,#fff9dc)!important;color:#3b2a1a}
+#meiRight,.bg-slate-50{background:var(--cb-card)!important}
+.rounded-2xl,.shadow-lg{border-radius:28px 24px 30px 22px!important;box-shadow:0 0 0 3px var(--cb-ink),8px 10px 0 rgba(59,42,26,.12)!important}
+#meiHeader{background:linear-gradient(180deg,#fff6c4,#fff1a8)!important;color:var(--cb-ink)!important;border-bottom:3px solid var(--cb-ink);position:relative;overflow:visible!important}
+#meiHeader *{color:var(--cb-ink)!important}
+#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{text-shadow:2px 2px 0 #fff}
+#meiHeader::after{content:"";position:absolute;right:120px;bottom:-30px;width:86px;height:64px;pointer-events:none;z-index:6;background:""" + U(peek(B2)) + """ no-repeat center/contain;animation:cbPeek 6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes cbPeek{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-6px) rotate(-6deg)}60%{transform:translateY(-6px) rotate(6deg)}}
+.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:16px 13px 17px 12px!important;border:2.5px solid var(--cb-ink)!important;background:#fffef9!important;color:#3b2a1a!important;transition:box-shadow .2s,transform .2s!important}
+.inp:focus,input:focus,select:focus,textarea:focus{box-shadow:4px 4px 0 var(--cb-yel2)!important;outline:none;transform:translate(-1px,-1px)}
+#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{position:relative;overflow:visible!important;border-radius:20px 16px 22px 15px!important;font-weight:900!important;background:var(--cb-yel)!important;color:var(--cb-ink)!important;border:3px solid var(--cb-ink)!important;box-shadow:4px 5px 0 var(--cb-ink)!important;transition:transform .12s,box-shadow .12s!important}
+#meiGenerate::before,button.rounded-lg::before,button.rounded-xl::before{content:"";position:absolute;left:10px;right:10px;top:-11px;height:18px;pointer-events:none;z-index:-1;
+  background:radial-gradient(circle at 9px 9px,#f4b8a4 0 4px,#fff1a8 4px 6.5px,#3b2a1a 6.5px 8.5px,transparent 9px) left top/18px 18px no-repeat,radial-gradient(circle at 9px 9px,#f4b8a4 0 4px,#fff1a8 4px 6.5px,#3b2a1a 6.5px 8.5px,transparent 9px) right top/18px 18px no-repeat;transition:transform .2s}
+#meiGenerate:hover,button.rounded-lg:hover,button.rounded:hover,button.rounded-xl:hover{transform:translate(-2px,-2px) rotate(-1.5deg);box-shadow:6px 7px 0 var(--cb-ink)!important}
 #meiGenerate:hover::before,button.rounded-lg:hover::before,button.rounded-xl:hover::before{transform:translateY(-3px)}
-#meiGenerate:hover,button.rounded-lg:hover,button.rounded:hover,button.rounded-xl:hover{animation:hbWobble .5s ease}
-@keyframes hbWobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
-#meiGenerate:active,button.rounded-lg:active,button.rounded:active,button.rounded-xl:active{transform:translateY(4px)!important;box-shadow:0 1px 0 #92400e!important}
-#meiGenerate{font-size:17px!important;background:linear-gradient(110deg,#f59e0b,#fbbf24 40%,#fff3b0 50%,#fbbf24 60%,#f59e0b)!important;background-size:250% 100%!important;animation:hbShine 4.5s ease-in-out infinite}
-@keyframes hbShine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
-#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:radial-gradient(circle at 50% 60%,#e9b77a,#a0632c 75%)!important;color:#fff8e1!important;border:3px solid #7c4a1e!important;box-shadow:-14px -14px 0 -8px #a0632c,14px -14px 0 -8px #a0632c,0 8px 18px rgba(124,74,30,.35)!important;animation:hbBounce 3.2s ease-in-out infinite}
-#meiHistoryBtn{animation-delay:-1.1s}#meiHelpBtn{animation-delay:-2.2s}
-@keyframes hbBounce{0%,75%,100%{transform:translateY(0) scale(1)}82%{transform:translateY(-10px) scale(1.04,.96)}90%{transform:translateY(0) scale(1.06,.94)}95%{transform:translateY(-3px)}}
-.mei-guide{background:#fff9e0!important;border:2px dashed #f59e0b!important;border-radius:18px!important}
-.mei-section{color:#a16207!important}
-.mei-empty{background:#fff3c4!important}
-.mfx-decor.pot{animation:hbPot 4s ease-in-out infinite;transform-origin:50% 100%}
-@keyframes hbPot{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-.mfx-decor.trail{animation:hbTrail 9s linear infinite}
-@keyframes hbTrail{0%{opacity:0}10%,80%{opacity:.5}100%{opacity:0}}
-::selection{background:#fde68a}
+#meiGenerate:active,button.rounded-lg:active,button.rounded:active,button.rounded-xl:active{transform:translate(3px,4px)!important;box-shadow:0 0 0 var(--cb-ink)!important}
+#meiGenerate{font-size:17px!important;background:#ffe98a!important;animation:cbHop 3s ease-in-out infinite}
+@keyframes cbHop{0%,80%,100%{transform:translateY(0)}86%{transform:translateY(-6px) rotate(-1deg)}92%{transform:translateY(0)}}
+#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:""" + U(B1) + """ no-repeat center/100%,#e9c79a!important;color:transparent!important;border:0!important;box-shadow:3px 4px 0 rgba(59,42,26,.25)!important;animation:cbBob 3.4s ease-in-out infinite}
+#meiHistoryBtn{background:""" + U(B3) + """ no-repeat center/100%,#cdb4db!important;animation-delay:-1.1s}
+#meiHelpBtn{background:""" + U(B2) + """ no-repeat center/100%,#fde9a9!important;animation-delay:-2.2s}
+#meiChatBtn *,#meiHistoryBtn *,#meiHelpBtn *,#meiAdminBtn *{opacity:0}
+@keyframes cbBob{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-7px) rotate(-8deg)}60%{transform:translateY(0) rotate(6deg)}}
+.mei-guide{background:#fffbe0!important;border:2.5px dashed var(--cb-ink)!important;border-radius:20px 16px 22px 15px!important}
+.mei-section{color:#8a5a2b!important}
+.mei-empty{background:#fff6c4!important}
+.mfx-decor.peek{animation:cbPeekUp 7s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes cbPeekUp{0%,100%{transform:translateY(55%)}20%,55%{transform:translateY(0) rotate(0)}35%{transform:translateY(0) rotate(-5deg)}45%{transform:translateY(0) rotate(5deg)}}
+::selection{background:#ffe98a}
 @media (prefers-reduced-motion:reduce){#meiHeader::after,#meiGenerate,#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn,.mfx-decor{animation:none!important}}
-</style>""" + fx({"max": 30,
-  "decor": [{"img": J(POT), "cls": "pot", "css": "left:14px;bottom:70px;width:84px;height:84px;filter:drop-shadow(0 6px 6px rgba(124,74,30,.3))"},
-            {"img": J('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 400">' + "".join('<g transform="translate(%d %d) rotate(%d) scale(.42)">%s</g>' % (18 + (i % 2) * 52, 380 - i * 58, -12 if i % 2 else 12, PAW("#c2884a")[PAW("#c2884a").index('>')+1:-6]) for i in range(7)) + '</svg>'), "cls": "trail", "css": "right:10px;bottom:20px;width:110px;height:360px"}],
-  "kinds": {"drop": {"mode": "fall", "imgs": [J(HONEYDROP)], "min": 20, "max": 36, "dmin": 8, "dmax": 13, "every": 1500, "start": 4, "op": .95},
-            "paw": {"mode": "fall", "imgs": [J(PAW("#c2884a")), J(PAW("#a0632c")), J(PAW("#e9b77a"))], "min": 24, "max": 40, "dmin": 10, "dmax": 15, "every": 1900, "start": 3, "spin": 200, "op": .8},
-            "comb": {"mode": "rise", "imgs": [J(HEX)], "min": 18, "max": 34, "dmin": 9, "dmax": 14, "every": 2600, "spin": 160, "op": .85},
-            "bee": {"mode": "slide", "imgs": [J(BEE)], "min": 30, "max": 44, "dmin": 7, "dmax": 11, "every": 6000, "start": 1, "wobble": True, "burst": 4, "burstEvery": 20000}}})
-HONEY_MOTIF = '<symbol id="meiTulip" viewBox="0 0 64 64">' + POT[POT.index('>')+1:-6] + '</symbol>'
+</style>""" + fx({"max": 26,
+  "decor": [{"img": J(peek(B1)), "cls": "peek", "css": "left:120px;bottom:-4px;width:110px;height:82px"},
+            {"img": J(peek(B3)), "cls": "peek", "css": "left:46%;bottom:-4px;width:100px;height:75px;animation-delay:-2.3s"},
+            {"img": J(peek(B2)), "cls": "peek", "css": "right:150px;bottom:-4px;width:104px;height:78px;animation-delay:-4.6s"}],
+  "kinds": {"bear": {"mode": "fall", "imgs": [J(B1), J(B2), J(B3)], "min": 34, "max": 54, "dmin": 11, "dmax": 16, "every": 2600, "start": 3, "wobble": True},
+            "paw": {"mode": "fall", "imgs": [J(PAWD)], "min": 20, "max": 32, "dmin": 9, "dmax": 13, "every": 1700, "start": 3, "spin": 180, "op": .9},
+            "star": {"mode": "rise", "imgs": [J(STARD), J(HEARTD)], "min": 18, "max": 30, "dmin": 8, "dmax": 12, "every": 1800, "spin": 240},
+            "cloud": {"mode": "slide", "imgs": [J(CLOUDD)], "min": 60, "max": 90, "dmin": 18, "dmax": 26, "every": 9000, "start": 1, "op": .9},
+            "parade": {"mode": "slide", "imgs": [J(B1), J(B2), J(B3), J(PAWD)], "min": 36, "max": 50, "dmin": 7, "dmax": 10, "every": 99999999, "burst": 6, "burstEvery": 22000, "wobble": True}}})
+HONEY_MOTIF = '<symbol id="meiTulip" viewBox="0 0 100 100">' + B2[B2.index('>')+1:-6] + '</symbol>'
