@@ -456,3 +456,59 @@ input::placeholder,textarea::placeholder{color:#5b6a94!important}select option{b
   "kinds": {"glitter": {"mode": "rise", "imgs": [J(GL_W), J(glitter("#bfdbfe","#fff")), J(glitter("#ddd6fe","#fff"))], "min": 10, "max": 18, "dmin": 10, "dmax": 15, "every": 1300, "start": 4, "flicker": True, "spin": 180, "glow": "rgba(191,219,254,.9)", "op": .95},
             "shoot": {"mode": "slide", "imgs": [J(SHOOT)], "min": 70, "max": 110, "dmin": 1.4, "dmax": 2.2, "every": 7000, "glow": "rgba(255,255,255,.8)"}}})
 CON_MOTIF = '<symbol id="meiTulip" viewBox="0 0 40 40"><path d="M20 3 C21.5 15 25 18.5 37 20 C25 21.5 21.5 25 20 37 C18.5 25 15 21.5 3 20 C15 18.5 18.5 15 20 3 Z" fill="#dbeafe" opacity=".85"/></symbol>'
+
+# ================= STARLIT CARNATION (carnation + constellation, elegant) =================
+def carn_constellation(w=200, h=140):
+    # stars traced in the outline of a carnation bloom and stem, joined by fine lines
+    pts = [(100,22),(78,30),(64,48),(70,66),(88,74),(100,70),(112,74),(130,66),(136,48),(122,30),(100,46),(100,96),(100,124),(80,106),(120,100)]
+    ln = [(0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,9),(9,0),(0,10),(5,10),(5,11),(11,12),(11,13),(11,14)]
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">' % (w, h)]
+    for a, b in ln: o.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#e9d5ff" stroke-width="1.1" stroke-opacity=".55"/>' % (pts[a] + pts[b]))
+    for i, (x, y) in enumerate(pts):
+        r = 2.4 if i in (0, 5, 10, 12) else 1.6
+        o.append('<circle cx="%d" cy="%d" r="%.1f" fill="#fff"/><circle cx="%d" cy="%d" r="%.1f" fill="#d8b4fe" opacity=".35"/>' % (x, y, r, x, y, r * 3.2))
+    o.append('</svg>'); return "".join(o)
+SCC = carn_constellation()
+NIGHT_CARN = carnation("#a855f7", "#c084fc", "#f3e8ff")
+TWI_STARS = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">' + "".join('<circle cx="%d" cy="%d" r="%.1f" fill="#fff" opacity="%.2f"/>' % (x, y, r, o) for x, y, r, o in [(14,22,1,.8),(70,50,.6,.55),(140,16,1.1,.85),(206,64,.7,.6),(36,118,.5,.45),(112,96,.9,.75),(190,140,.6,.55),(26,190,1,.8),(96,214,.5,.45),(160,196,.8,.65),(228,226,.6,.5),(60,160,.5,.4)]) + '</svg>'
+EXTRA_CSS["starlit"] = """<script>document.documentElement.classList.add('dark');</script>
+<style id="mei-skin-starlit">
+/* Starlit Carnation: plum twilight sky, carnations drawn in stars, fine lines, serif title, glitter and shooting stars */
+:root{--sl-bg:#140a26;--sl-card:#1c1033;--sl-line:#3b2560;--sl-text:#efe7fb;--sl-dim:#b8a6d6}
+html,body{background:""" + U(TWI_STARS) + """ 0 0/240px 240px,radial-gradient(ellipse at 80% -10%,#4c1d95 0,#1e0f3a 45%,#120822 80%) fixed,#120822!important;color:var(--sl-text)!important;font-family:"Inter","Segoe UI",system-ui,sans-serif!important}
+body{animation:slDrift 140s linear infinite}
+@keyframes slDrift{to{background-position:240px 120px,0 0,0 0}}
+#meiRight,.bg-slate-50,.bg-white,.dark .bg-slate-900,.dark .bg-slate-800,.dark .bg-gray-900,.dark .bg-gray-800{background:rgba(28,16,51,.93)!important}
+.rounded-2xl,.shadow-lg{border-color:var(--sl-line)!important;box-shadow:0 0 0 1px var(--sl-line),0 20px 50px rgba(0,0,0,.45)!important;border-radius:18px!important}
+label,.text-slate-500,.text-slate-600,.text-gray-500,.text-gray-600{color:var(--sl-dim)!important}
+#meiHeader{background:""" + U(SCC) + """ no-repeat 31.5% 70%/96px 68px,linear-gradient(120deg,#1e0f3a,#3b0764 55%,#581c87)!important;border-bottom:1px solid #6b21a8;position:relative;overflow:hidden}
+#meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{font-family:"Cormorant Garamond","Playfair Display",Georgia,serif!important;letter-spacing:.06em;text-shadow:0 0 14px rgba(216,180,254,.55)}
+#meiHeader::after{content:"";position:absolute;right:-10px;bottom:-30px;width:60px;height:80px;pointer-events:none;opacity:.6;background:""" + U(NIGHT_CARN) + """ no-repeat center/contain;transform-origin:50% 100%;animation:pcSway 7s ease-in-out infinite}
+@keyframes pcSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.inp,input:not([type=checkbox]):not([type=radio]),select,textarea{background:#170c2c!important;color:var(--sl-text)!important;border:1px solid var(--sl-line)!important;border-radius:10px!important;transition:border-color .25s,box-shadow .25s!important}
+.inp:focus,input:focus,select:focus,textarea:focus{border-color:#c084fc!important;box-shadow:0 0 0 3px rgba(192,132,252,.22),0 0 16px rgba(216,180,254,.25)!important;outline:none}
+input::placeholder,textarea::placeholder{color:#7d6a9e!important}select option{background:#1c1033;color:#efe7fb}
+#meiGenerate,button.rounded-lg,button.rounded,button.rounded-xl{border-radius:10px!important;font-weight:600!important;letter-spacing:.02em;background:#22133d!important;color:#efe7fb!important;border:1px solid #4c2a7a!important;transition:transform .15s,box-shadow .25s,border-color .25s!important}
+#meiGenerate:hover,button.rounded-lg:hover,button.rounded:hover,button.rounded-xl:hover{transform:translateY(-1px);border-color:#d8b4fe!important;box-shadow:0 0 14px rgba(216,180,254,.4)!important}
+#meiGenerate{background:linear-gradient(120deg,#6b21a8,#9333ea)!important;color:#fff!important;border-color:#c084fc!important;position:relative;overflow:hidden}
+#meiGenerate::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);animation:slGleam 6s ease-in-out infinite}
+@keyframes slGleam{0%,70%{left:-60%}100%{left:130%}}
+#meiChatBtn,#meiHistoryBtn,#meiHelpBtn,#meiAdminBtn{background:radial-gradient(circle at 35% 30%,#7e22ce,#2e1065 75%)!important;color:#f3e8ff!important;border:1px solid #7e22ce!important;box-shadow:0 0 16px rgba(216,180,254,.35)!important}
+.mei-guide{background:#1a0f30!important;border:1px solid var(--sl-line)!important;color:var(--sl-text)!important;border-radius:12px!important}
+.mei-section{color:#d8b4fe!important;letter-spacing:.08em}
+#outputArea{background:#170c2c!important;color:#efe7fb!important;border-color:var(--sl-line)!important}
+.mei-empty,.dark .mei-line.mei-empty{background:#2a1748!important;border-left-color:#c084fc!important}.has-empty{color:#d8b4fe!important}
+.mei-tulips>span:nth-child(3n+1),.mei-tulips>span:nth-child(3n+2){display:none}.mei-tulips>span>svg{opacity:.16!important}
+.mfx-decor.slc{animation:slTwinkle 5s ease-in-out infinite}.mfx-decor.slf{animation:pcSway 8s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes slTwinkle{0%,100%{opacity:.5}50%{opacity:1}}
+::selection{background:#6b21a8;color:#fff}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-track{background:#120822}::-webkit-scrollbar-thumb{background:#3b2560;border-radius:8px}
+@media (prefers-reduced-motion:reduce){body,#meiHeader::after,#meiGenerate::after,.mfx-decor{animation:none!important}}
+</style>""" + fx({"max": 16,
+  "decor": [{"img": J(NIGHT_CARN), "cls": "slf", "css": "left:10px;bottom:-8px;width:80px;height:104px;opacity:.85"},
+            {"img": J(SCC), "cls": "slc", "css": "left:70px;bottom:40px;width:170px;height:120px"},
+            {"img": J(SCC), "cls": "slc", "css": "right:18px;top:44%;width:130px;height:92px;animation-delay:-2.5s;opacity:.8"}],
+  "kinds": {"glitter": {"mode": "rise", "imgs": [J(GL_W), J(GL_P), J(GL_G)], "min": 10, "max": 18, "dmin": 10, "dmax": 15, "every": 1400, "start": 4, "flicker": True, "spin": 180, "glow": "rgba(233,213,255,.9)", "op": .95},
+            "petal": {"mode": "fall", "imgs": [J('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 34"><path d="M15 33 C5 26 2 14 6 4 L10 9 L15 2 L20 9 L24 4 C28 14 25 26 15 33 Z" fill="#c084fc" stroke="#e9d5ff" stroke-width="1"/></svg>')], "min": 14, "max": 22, "dmin": 13, "dmax": 18, "every": 6000, "start": 1, "spin": 300, "op": .8},
+            "shoot": {"mode": "slide", "imgs": [J(SHOOT)], "min": 70, "max": 110, "dmin": 1.4, "dmax": 2.2, "every": 8000, "glow": "rgba(255,255,255,.8)"}}})
+STARLIT_MOTIF = '<symbol id="meiTulip" viewBox="0 0 100 130">' + NIGHT_CARN[NIGHT_CARN.index('>')+1:-6] + '</symbol>'

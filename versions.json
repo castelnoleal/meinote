@@ -79,6 +79,11 @@
       "label": "Constellation ✨ (night sky, dark)",
       "file": "index_openers_constellation_offline.html",
       "bar": "CONSTELLATION ✨"
+    },
+    "starlit": {
+      "label": "Starlit Carnation 💜✨ (carnation + constellation)",
+      "file": "index_openers_starlitcarnation_offline.html",
+      "bar": "STARLIT CARNATION 💜✨"
     }
   }
 }
