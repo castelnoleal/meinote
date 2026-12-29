@@ -481,7 +481,7 @@ body{animation:slDrift 140s linear infinite}
 #meiRight,.bg-slate-50,.bg-white,.dark .bg-slate-900,.dark .bg-slate-800,.dark .bg-gray-900,.dark .bg-gray-800{background:rgba(28,16,51,.93)!important}
 .rounded-2xl,.shadow-lg{border-color:var(--sl-line)!important;box-shadow:0 0 0 1px var(--sl-line),0 20px 50px rgba(0,0,0,.45)!important;border-radius:18px!important}
 label,.text-slate-500,.text-slate-600,.text-gray-500,.text-gray-600{color:var(--sl-dim)!important}
-#meiHeader{background:""" + U(SCC) + """ no-repeat 31.5% 70%/96px 68px,linear-gradient(120deg,#1e0f3a,#3b0764 55%,#581c87)!important;border-bottom:1px solid #6b21a8;position:relative;overflow:hidden}
+#meiHeader{background:""" + U(TWI_STARS) + """ 0 0/240px 240px,linear-gradient(120deg,#1e0f3a,#3b0764 55%,#581c87)!important;border-bottom:1px solid #6b21a8;position:relative;overflow:hidden}
 #meiHeader h1,#meiHeader .text-2xl,#meiHeader .text-xl{font-family:"Cormorant Garamond","Playfair Display",Georgia,serif!important;letter-spacing:.06em;text-shadow:0 0 14px rgba(216,180,254,.55)}
 #meiHeader::after{content:"";position:absolute;right:-10px;bottom:-30px;width:60px;height:80px;pointer-events:none;opacity:.6;background:""" + U(NIGHT_CARN) + """ no-repeat center/contain;transform-origin:50% 100%;animation:pcSway 7s ease-in-out infinite}
 @keyframes pcSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
