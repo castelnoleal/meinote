@@ -512,3 +512,59 @@ input::placeholder,textarea::placeholder{color:#7d6a9e!important}select option{b
             "petal": {"mode": "fall", "imgs": [J('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 34"><path d="M15 33 C5 26 2 14 6 4 L10 9 L15 2 L20 9 L24 4 C28 14 25 26 15 33 Z" fill="#c084fc" stroke="#e9d5ff" stroke-width="1"/></svg>')], "min": 14, "max": 22, "dmin": 13, "dmax": 18, "every": 6000, "start": 1, "spin": 300, "op": .8},
             "shoot": {"mode": "slide", "imgs": [J(SHOOT)], "min": 70, "max": 110, "dmin": 1.4, "dmax": 2.2, "every": 8000, "glow": "rgba(255,255,255,.8)"}}})
 STARLIT_MOTIF = '<symbol id="meiTulip" viewBox="0 0 100 130">' + NIGHT_CARN[NIGHT_CARN.index('>')+1:-6] + '</symbol>'
+
+# ---------- Starlit Carnation companion: an original chibi purple wolf that moves along the right side ----------
+WOLF_SVG = ('<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" class="wf">'
+  '<ellipse cx="62" cy="112" rx="34" ry="5" fill="#000" opacity=".25"/>'
+  '<g class="wf-tail"><path d="M84 92 C104 90 112 70 104 54 C100 66 92 72 82 76 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="2.2" stroke-linejoin="round"/><path d="M104 54 C108 60 108 66 104 72 C102 66 101 60 104 54 Z" fill="#f3e8ff"/></g>'
+  '<path d="M38 108 C30 92 34 70 52 64 H74 C90 70 92 92 86 108 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="2.2" stroke-linejoin="round"/>'
+  '<path d="M52 72 C56 86 70 86 74 72 C70 96 56 96 52 72 Z" fill="#f3e8ff"/>'
+  '<ellipse cx="48" cy="108" rx="9" ry="5" fill="#a78bfa" stroke="#3b0764" stroke-width="2"/><ellipse cx="76" cy="108" rx="9" ry="5" fill="#a78bfa" stroke="#3b0764" stroke-width="2"/>'
+  '<g class="wf-head">'
+  '<g class="wf-earL"><path d="M34 30 L28 4 L50 20 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="2.2" stroke-linejoin="round"/><path d="M35 24 L32 10 L44 19 Z" fill="#f9a8d4"/></g>'
+  '<g class="wf-earR"><path d="M86 30 L92 4 L70 20 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="2.2" stroke-linejoin="round"/><path d="M85 24 L88 10 L76 19 Z" fill="#f9a8d4"/></g>'
+  '<path d="M60 14 C82 14 96 28 96 44 C96 58 84 68 60 68 C36 68 24 58 24 44 C24 28 38 14 60 14 Z" fill="#8b5cf6" stroke="#3b0764" stroke-width="2.2"/>'
+  '<path d="M24 44 C30 50 36 52 42 50 L36 60 Z M96 44 C90 50 84 52 78 50 L84 60 Z" fill="#7c3aed"/>'
+  '<path d="M44 48 C48 40 72 40 76 48 C78 60 70 66 60 66 C50 66 42 60 44 48 Z" fill="#f3e8ff"/>'
+  '<g class="wf-eyes"><ellipse cx="45" cy="38" rx="5" ry="6" fill="#1e0b3a"/><ellipse cx="75" cy="38" rx="5" ry="6" fill="#1e0b3a"/><circle cx="46.8" cy="35.6" r="1.9" fill="#fff"/><circle cx="76.8" cy="35.6" r="1.9" fill="#fff"/></g>'
+  '<path d="M55 50 C55 47 65 47 65 50 C65 53 62 55 60 55 C58 55 55 53 55 50 Z" fill="#3b0764"/>'
+  '<path class="wf-mouth" d="M54 58 Q57 61 60 58 Q63 61 66 58" stroke="#3b0764" stroke-width="2" fill="none" stroke-linecap="round"/>'
+  '<ellipse cx="36" cy="50" rx="5" ry="3" fill="#f9a8d4" opacity=".75"/><ellipse cx="84" cy="50" rx="5" ry="3" fill="#f9a8d4" opacity=".75"/>'
+  '<path d="M58 12 L60 6 L62 12 L68 13 L63 16 L64 22 L60 18 L56 22 L57 16 L52 13 Z" fill="#fde68a" opacity=".95"/>'
+  '</g></svg>')
+WOLF_CSS = """
+#slWolf{position:fixed;right:22px;top:58%;width:104px;height:104px;z-index:2147478000;pointer-events:none;transition:top 1.4s cubic-bezier(.5,-0.4,.4,1.4),right 1.4s cubic-bezier(.5,-0.4,.4,1.4),opacity .4s;filter:drop-shadow(0 0 12px rgba(216,180,254,.45))}
+#slWolf .wf{width:100%;height:100%;overflow:visible;animation:wfBob 3.2s ease-in-out infinite}
+#slWolf.flip .wf{transform:scaleX(-1)}
+@keyframes wfBob{0%,100%{translate:0 0}50%{translate:0 -4px}}
+#slWolf .wf-tail{transform-box:fill-box;transform-origin:0% 100%;animation:wfWag .7s ease-in-out infinite alternate}
+@keyframes wfWag{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+#slWolf .wf-eyes{transform-box:fill-box;transform-origin:50% 50%;animation:wfBlink 4.6s infinite}
+@keyframes wfBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+#slWolf .wf-earL{transform-box:fill-box;transform-origin:80% 100%;animation:wfEar 5s infinite}
+#slWolf .wf-earR{transform-box:fill-box;transform-origin:20% 100%;animation:wfEar 5s 1.3s infinite}
+@keyframes wfEar{0%,88%,100%{transform:rotate(0)}92%{transform:rotate(-14deg)}96%{transform:rotate(6deg)}}
+#slWolf .wf-head{transform-box:view-box;transform-origin:60px 66px;transition:transform .5s}
+#slWolf.howl .wf-head{transform:rotate(-24deg) translateY(-4px)}
+#slWolf.howl .wf-mouth{d:path("M54 57 Q60 66 66 57 Z");fill:#3b0764}
+#slWolf.hop .wf{animation:wfHop 1.4s ease-in-out}
+@keyframes wfHop{0%,100%{translate:0 0;scale:1 1}20%{scale:1.1 .85}45%{translate:0 -38px;scale:.92 1.1}75%{translate:0 0;scale:1.08 .9}}
+#slWolf .awoo{position:absolute;left:-6px;top:-14px;font:700 13px "Cormorant Garamond",Georgia,serif;color:#f3e8ff;text-shadow:0 0 8px #a855f7;opacity:0;transition:opacity .4s,transform 1.6s;white-space:nowrap}
+#slWolf.howl .awoo{opacity:1;transform:translate(-10px,-12px)}
+@media (prefers-reduced-motion:reduce){#slWolf,#slWolf *{animation:none!important;transition:none!important}}
+"""
+WOLF_JS = r"""<script>(function(){
+  var SVG=%s;
+  function go(){
+    var w=document.createElement("div"); w.id="slWolf"; w.setAttribute("aria-hidden","true"); w.innerHTML=SVG+'<span class="awoo">awoo~ ✨</span>'; document.body.appendChild(w);
+    var spots=[{t:"60%%",r:"22px"},{t:"30%%",r:"14px"},{t:"44%%",r:"36px"},{t:"74%%",r:"30px"},{t:"18%%",r:"26px"}], cur=0;
+    function move(){ if(document.hidden) return; var n; do{ n=Math.floor(Math.random()*spots.length); }while(n===cur); cur=n;
+      w.classList.add("hop"); if(Math.random()<.5) w.classList.toggle("flip"); w.style.top=spots[n].t; w.style.right=spots[n].r;
+      setTimeout(function(){ w.classList.remove("hop"); },1450); }
+    function howl(){ if(document.hidden) return; w.classList.add("howl"); setTimeout(function(){ w.classList.remove("howl"); },2200); }
+    setInterval(move,26000); setTimeout(move,9000);
+    setInterval(function(){ if(Math.random()<.6) howl(); },17000);
+  }
+  if(document.body) go(); else document.addEventListener("DOMContentLoaded",go);
+})();</script>""" % __import__("json").dumps(WOLF_SVG)
+EXTRA_CSS["starlit"] = EXTRA_CSS["starlit"].replace("</style>", WOLF_CSS + "</style>", 1) + WOLF_JS
