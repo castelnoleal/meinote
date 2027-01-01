@@ -1122,7 +1122,7 @@ function chatStatus(k){
   if((Date.now()-last) < 135*60000) return {on:true, active:true, dot:"#16a34a", label:"active in the last 2 hours"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2027.01.02-b";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2027.01.02-c";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -2151,6 +2151,7 @@ var MB_PATH="mb/feed.json", MB_RX=["👍","❤️","😂","😮","😢","🔥"],
 var MB_COVERS={violet:"linear-gradient(135deg,#6d28d9,#c084fc)", ocean:"linear-gradient(135deg,#0284c7,#818cf8)", sunset:"linear-gradient(135deg,#f97316,#ec4899)",
   forest:"linear-gradient(135deg,#047857,#a3e635)", night:"linear-gradient(135deg,#0f172a,#4338ca 70%,#a78bfa)", blush:"linear-gradient(135deg,#f9a8d4,#fde68a)",
   mint:"linear-gradient(135deg,#5eead4,#a5b4fc)", ember:"linear-gradient(135deg,#7f1d1d,#f59e0b)"};
+function mbAdmin(){ var me=mbMe(); return !!me&&(isSuper(me)||myRole==="super"||myRole==="mini"); }
 function mbMe(){ return curUser?String(curUser.eid).toLowerCase():""; }
 function mbSeen(){ return +(lsraw("meinote.portal.mbseen."+mbMe())||0); }
 function mbAgo(ts){ var s=Math.max(1,Math.round((Date.now()-ts)/1000)); if(s<45) return "just now"; var m=Math.round(s/60); if(m<60) return m+"m";
@@ -2416,13 +2417,13 @@ function mbRender(resetScroll){
   MB.sig=(MB.feed&&MB.feed.u||0)+":"+((MB.feed&&MB.feed.posts)||[]).length;
 }
 function mbGrow(t){ t.style.height="auto"; t.style.height=Math.min(240,t.scrollHeight+2)+"px"; }
-function mbTotsWait(){ var me=mbMe(), last=0; ((MB.feed&&MB.feed.posts)||[]).forEach(function(p){ if(p.a===me&&p.k==="tots"&&p.ts>last) last=p.ts; }); return Math.max(0,last+MB_TOTS_GAP-Date.now()); }
+function mbTotsWait(){ if(mbAdmin()) return 0; var me=mbMe(), last=0; ((MB.feed&&MB.feed.posts)||[]).forEach(function(p){ if(p.a===me&&p.k==="tots"&&p.ts>last) last=p.ts; }); return Math.max(0,last+MB_TOTS_GAP-Date.now()); }
 function mbMMSS(ms){ var s=Math.ceil(ms/1000); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
 function mbHintHtml(){
   var T=MB_TYPES[MB.ptype];
   if(!T) return '<div class="mb-hint" id="mbHint">👆 Choose a post type first. 💭 Random Tots can be posted once every 15 minutes.</div>';
   if(MB.ptype==="tots"){ var w=mbTotsWait(); if(w>0) return '<div class="mb-hint warn" id="mbHint">⏳ You can post Random Tots once every 15 minutes. Your next one is ready in '+mbMMSS(w)+'. Replies are unlimited.</div>'; }
-  return '<div class="mb-hint" id="mbHint">'+T.icon+' '+esc(T.hint)+'</div>';
+  return '<div class="mb-hint" id="mbHint">'+T.icon+' '+esc(T.hint)+(MB.ptype==="tots"&&mbAdmin()?' (Admins can post anytime.)':'')+'</div>';
 }
 function mbCanPost(){ return !!MB.ptype&&!!((MB.draft||"").trim()||MB.imgs.length)&&!MB.busy&&!(MB.ptype==="tots"&&mbTotsWait()>0); }
 function mbComposer(){
@@ -2444,7 +2445,7 @@ function mbFeedHtml(){
     (posts.length>MB.limit?'<button type="button" class="mb-moreposts" data-act="moreposts">Show more posts</button>':'');
 }
 function mbPostHtml(p){
-  var me=mbMe(), ups=Object.keys(p.up||{}), upOn=!!(p.up&&p.up[me]), rx=p.rx||{}, rk=Object.keys(rx), myRx=rx[me], re=p.re||[], canDel=(p.a===me||isSuper(me));
+  var me=mbMe(), ups=Object.keys(p.up||{}), upOn=!!(p.up&&p.up[me]), rx=p.rx||{}, rk=Object.keys(rx), myRx=rx[me], re=p.re||[], canDel=(p.a===me||mbAdmin());
   var cnt={}; rk.forEach(function(k){ cnt[rx[k]]=(cnt[rx[k]]||0)+1; });
   var topE=Object.keys(cnt).sort(function(a,b){ return cnt[b]-cnt[a]; }).slice(0,3);
   var imgs=p.img||[];
@@ -2464,7 +2465,7 @@ function mbPostHtml(p){
   if(open||re.length){
     var list=open?re:re.slice(-1);
     h+='<div class="mb-re">'+(!open&&re.length>1?'<button type="button" class="mb-more" data-act="re" data-id="'+esc(p.id)+'">View all '+re.length+' replies</button>':'')+
-      list.map(function(r){ var mine=(r.a===me||isSuper(me));
+      list.map(function(r){ var mine=(r.a===me||mbAdmin());
         return '<div class="mb-rrow"><span data-eid="'+esc(r.a)+'">'+avatarHtml(r.a,28)+'</span><div style="min-width:0"><div class="mb-bub"><span class="mb-name" data-eid="'+esc(r.a)+'">'+mbName(r.a)+'</span><div>'+mbText(r.t)+'</div></div>'+
           '<div class="mb-rmeta"><span title="'+esc(new Date(r.ts).toLocaleString())+'">'+mbAgo(r.ts)+'</span>'+(mine?'<button type="button" data-act="rdel" data-id="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Delete</button>':'')+'</div></div></div>'; }).join("")+
       (open?'<div class="mb-rin">'+avatarHtml(me,28)+'<input type="text" class="mb-rtxt" data-id="'+esc(p.id)+'" maxlength="'+MB_MAXRE+'" placeholder="Write a reply…" value="'+esc(MB.rdraft[p.id]||"")+'"><button type="button" data-act="rsend" data-id="'+esc(p.id)+'">Send</button></div>':'')+
@@ -2491,17 +2492,17 @@ function mbGamesHtml(k,self){
   return "";
 }
 function mbProfileHtml(k){
-  var me=mbMe(), self=(k===me), d=MB.prof[k], admin=isSuper(me);
+  var me=mbMe(), self=(k===me), d=MB.prof[k], admin=mbAdmin();
   if(!d||!MB.quiz||!MB.soc[k]||!MB.fr){ Promise.all([mbGetProf(k),mbGetQuiz(),mbGetSoc(k),mbGetFr()]).then(function(){ if(MB.viewEid===k) mbRender(false); });
     if(!d) return (self?'':'<button type="button" class="mb-back" data-act="back">← Back to feed</button>')+'<div class="mb-card mb-empty"><b>👤</b>Loading profile…</div>'; }
-  var rel=mbRel(k), priv=!!d.priv, locked=priv&&!self&&!admin&&rel!=="friends", cover=MB_COVERS[self&&MB.edit&&MB.editCover?MB.editCover:d.cover]||MB_COVERS.violet;
+  var rel=mbRel(k), priv=!!d.priv, locked=priv&&!self&&!admin, cover=MB_COVERS[self&&MB.edit&&MB.editCover?MB.editCover:d.cover]||MB_COVERS.violet;
   var posts=((MB.feed&&MB.feed.posts)||[]).filter(function(p){ return p.a===k; }).sort(function(a,b){ return b.ts-a.ts; });
   var upsGot=posts.reduce(function(s,p){ return s+Object.keys(p.up||{}).length; },0);
   if(!self&&!d.eid&&!posts.length&&!(MB.people&&MB.people[k])) return '<button type="button" class="mb-back" data-act="back">← Back</button><div class="mb-card mb-empty"><b>🔎</b>No MeiNote account found for “'+esc(k)+'”.</div>';
   var soc=MB.soc[k]||{}, hearts=Object.keys(soc.h||{}), hearted=!!(soc.h&&soc.h[me]);
   var sch=d.schedule&&SCHED[d.schedule]?SCHED[d.schedule]:"";
   var tags=[];
-  if(priv) tags.push('<span class="mb-tag priv">🔒 Private'+(!self&&rel==="friends"?' · visible to friends':(admin&&!self?' · you can see it as admin':''))+'</span>');
+  if(priv) tags.push('<span class="mb-tag priv">🔒 Private'+(admin&&!self?' · you can see it as admin':'')+'</span>');
   if(rel==="friends") tags.push('<span class="mb-tag">🤝 Friends</span>');
   if(self||!locked) tags.push('<span class="mb-tag" style="background:#fff1f2;color:#be123c">❤️ '+hearts.length+' heart'+(hearts.length===1?'':'s')+'</span>');
   if(!locked){ if(sch) tags.push('<span class="mb-tag">🕘 '+esc(sch)+'</span>'); if(d.created) tags.push('<span class="mb-tag">📅 Joined '+esc(new Date(d.created).toLocaleDateString(undefined,{month:"short",year:"numeric"}))+'</span>');
@@ -2519,10 +2520,10 @@ function mbProfileHtml(k){
     h+='<div class="mb-card mb-form"><label for="mbBio">Intro</label><textarea id="mbBio" maxlength="'+MB_MAXBIO+'" placeholder="Say hi! What you love, your specialty, your go-to snack…">'+esc(d.bio||"")+'</textarea>'+
       '<span class="mb-count" id="mbBioCnt">'+(d.bio||"").length+' / '+MB_MAXBIO+'</span>'+
       '<label>Cover colour</label><div class="mb-sw">'+Object.keys(MB_COVERS).map(function(c){ return '<button type="button" data-act="cover" data-c="'+c+'" class="'+(c===cv?'on':'')+'" style="background:'+MB_COVERS[c]+'" title="'+c+'"></button>'; }).join("")+'</div>'+
-      '<label class="mb-tog"><input type="checkbox" id="mbPriv"'+(d.priv?' checked':'')+'><span><b>Private profile</b><br><span class="mb-count" style="font-size:12.5px">People who aren\'t your friends only see your picture, name and intro. Friends see your full profile. Your posts and replies still show in the meiBook feed.</span></span></label>'+
+      '<label class="mb-tog"><input type="checkbox" id="mbPriv"'+(d.priv?' checked':'')+'><span><b>Private profile</b><br><span class="mb-count" style="font-size:12.5px">Everyone, friends included, only sees your picture, name and intro. Your posts and replies still show in the meiBook feed.</span></span></label>'+
       '<div class="mb-pbtns" style="margin-top:6px"><button type="button" class="mb-btn pri" data-act="savep" id="mbSaveP">Save profile</button><button type="button" class="mb-btn" data-act="cancelp">Cancel</button></div></div>';
   }
-  if(locked) return h+'<div class="mb-card mb-lockcard">'+MB_LOCK_SVG+'<b style="font-size:15px;color:#1c1e29">This profile is private</b><span>Only their picture and intro are visible.'+(rel==="friends"?'':' Become friends to see the rest.')+'</span></div>';
+  if(locked) return h+'<div class="mb-card mb-lockcard">'+MB_LOCK_SVG+'<b style="font-size:15px;color:#1c1e29">This profile is private</b><span>Only their picture and intro are visible.</span></div>';
   h+=mbGamesHtml(k,self);
   h+=mbCommentsHtml(k,self,admin);
   h+='<div class="mb-sec">'+(self?'Your posts':'Posts')+' <span>'+posts.length+'</span></div>';
@@ -2553,7 +2554,8 @@ function mbClick(e){
   var t=e.target.closest("[data-act],[data-eid],img[data-full]"); if(!t||!$("mbBody").contains(t)) return;
   if(t.matches("img[data-full]")) return mbLight(t.src);
   var act=t.dataset.act, id=t.dataset.id;
-  if(!act&&t.dataset.eid){ MB.viewEid=t.dataset.eid.toLowerCase(); MB.edit=false; MB.picker=null; mbRender(true); return; }
+  if(!act&&t.dataset.eid){ var ve=t.dataset.eid.toLowerCase(); MB.viewEid=ve; MB.edit=false; MB.picker=null; mbRender(true);
+    Promise.all([mbGetFr(true),mbGetSoc(ve,true)]).then(function(){ if(MB.viewEid===ve) mbRender(false); }).catch(function(){}); return; }
   if(act==="post") mbPost();
   else if(act==="rmimg"){ MB.imgs.splice(+t.dataset.i,1); mbRender(false); }
   else if(act==="up") mbUp(id);
@@ -2598,7 +2600,7 @@ async function mbPost(){
   }
   var post={id:id,a:me,k:MB.ptype,t:txt.slice(0,MB_MAXTXT),ts:Date.now()}, tooSoon=false; if(paths.length) post.img=paths;
   var ok=await mbMutate(function(o){ if(mbFind(o,id)) return;
-    if(post.k==="tots"&&o.posts.some(function(p){ return p.a===me&&p.k==="tots"&&post.ts-p.ts<MB_TOTS_GAP; })){ tooSoon=true; return false; }
+    if(post.k==="tots"&&!mbAdmin()&&o.posts.some(function(p){ return p.a===me&&p.k==="tots"&&post.ts-p.ts<MB_TOTS_GAP; })){ tooSoon=true; return false; }
     o.posts.push(post); },"meibook post");
   MB.busy=false;
   if(tooSoon){ await mbLoad(); mbRender(false); toastMsg("💭 You can post Random Tots once every 15 minutes. Next one in "+mbMMSS(mbTotsWait())+"."); return; }
@@ -2626,13 +2628,13 @@ async function mbReply(id){
   if(!await mbMutate(fn,"meibook reply")){ MB.rdraft[id]=txt; mbFail(mbFind(MB.feed,id)?null:"That post was deleted."); }
 }
 async function mbDelReply(id,rid){
-  if(!confirm("Delete this reply permanently?")) return; var me=mbMe(), admin=isSuper(me);
+  if(!confirm("Delete this reply permanently?")) return; var me=mbMe(), admin=mbAdmin();
   function fn(o){ var q=mbFind(o,id); if(!q||!q.re) return false; var n=q.re.length; q.re=q.re.filter(function(x){ return !(x.id===rid&&(x.a===me||admin)); }); if(q.re.length===n) return false; }
   fn(MB.feed); mbRender(false);
   if(!await mbMutate(fn,"meibook delete reply")) mbFail();
 }
 async function mbDelete(id){
-  var me=mbMe(), admin=isSuper(me), p=mbFind(MB.feed,id); if(!p||(p.a!==me&&!admin)) return;
+  var me=mbMe(), admin=mbAdmin(), p=mbFind(MB.feed,id); if(!p||(p.a!==me&&!admin)) return;
   if(!confirm((p.a===me?"Delete your post":"Delete this post (admin)")+" permanently? It can't be brought back, and posts can't be edited.")) return;
   var imgs=(p.img||[]).slice();
   function fn(o){ var i=-1; (o.posts||[]).forEach(function(x,j){ if(x.id===id&&(x.a===me||admin)) i=j; }); if(i<0) return false; o.posts.splice(i,1); }
@@ -2742,7 +2744,7 @@ async function mbComment(k){
   var ok=await mbSocMutate(k,function(o){ o.c=o.c||{}; o.c[me]={t:txt,ts:ts}; },"meibook profile comment");
   if(ok){ MB.cdraft[k]=""; mbRender(false); toastMsg("💬 Comment saved on "+mbNick(k)+"'s profile."); }
 }
-function mbDelComment(k,c){ var me=mbMe(); if(!(c===me||k===me||isSuper(me))) return; if(!confirm("Delete this profile comment?")) return;
+function mbDelComment(k,c){ var me=mbMe(); if(!(c===me||k===me||mbAdmin())) return; if(!confirm("Delete this profile comment?")) return;
   mbSocMutate(k,function(o){ if(!o.c||!o.c[c]) return false; delete o.c[c]; },"meibook delete profile comment"); }
 function mbCommentsHtml(k,self,admin){
   var me=mbMe(), c=(MB.soc[k]||{}).c||{}, keys=Object.keys(c).sort(function(a,b){ return (c[b].ts||0)-(c[a].ts||0); }), mine=c[me];
@@ -2779,9 +2781,9 @@ function mbPeopleHtml(){
   if(out.length) h+='<div class="mb-sec">Requests you sent <span>'+out.length+'</span></div><div class="mb-card">'+out.map(mbPersonRow).join("")+'</div>';
   return h;
 }
-/* messaging is for meiBook friends only (admins can always message, and be messaged) */
+/* messaging is for meiBook friends only; admins are exempt from every meiBook restriction */
 async function mbCanChat(to){ var me=mbMe(), k=String(to||"").toLowerCase(); if(!k) return false;
-  if(isSuper(me)||isSuper(k)||myRole==="super"||myRole==="mini") return true; await mbGetFr(true); return mbRel(k)==="friends"; }
+  if(mbAdmin()||isSuper(k)) return true; await mbGetFr(true); return mbRel(k)==="friends"; }
 async function mbResolveChat(q){
   q=String(q||"").trim(); if(!q) return q; var lq=q.toLowerCase(); await mbGetPeople(); var P=MB.people||{};
   if(P[lq]||/^\d+$/.test(q)) return q;
