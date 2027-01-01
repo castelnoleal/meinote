@@ -698,7 +698,7 @@ function chatStatus(k){
   if((Date.now()-last) < 135*60000) return {on:true, active:true, dot:"#16a34a", label:"active in the last 2 hours"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2026.12.29-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2027.01.02-a";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -1702,6 +1702,478 @@ document.addEventListener("keydown",function(e){
   else if(R.phase==="done"&&(e.key==="Enter"||e.key===" ")&&qzEl("qzNext")){ e.preventDefault(); clearTimeout(R.autoT); qzNext(); }
 });
 /* ===== QUIZ END ===== */
+
+/* ===== MEIBOOK START =====
+   meiBook — the MeiNote community. Lives in the chat repo:
+     mb/feed.json        { u, posts:[{id,a,t,ts,img:[path],up:{eid:ts},rx:{eid:emoji},re:[{id,a,t,ts}]}] }
+     mb/img/<id>_<n>.jpg pictures (uploaded once, never edited)
+     accounts/<hash>.json gains  bio, cover, priv   (profile intro, cover colour, private profile)
+   One write per action (up, react, reply, post, delete). Reads use ETag requests, which don't count against GitHub's limit.
+   The panel docks on the right and never blocks MeiNote; minimize turns it into a small pill. */
+var MB={tab:"top", feed:null, prof:{}, profT:{}, viewEid:null, edit:false, editCover:null, imgs:[], cache:{}, open:false, min:false,
+        picker:null, openRe:{}, draft:"", rdraft:{}, quiz:null, quizT:0, timer:null, lastBg:0, busy:false, limit:40, sig:""};
+var MB_PATH="mb/feed.json", MB_RX=["👍","❤️","😂","😮","😢","🔥"], MB_MAXTXT=1500, MB_MAXRE=500, MB_MAXIMG=4, MB_MAXBIO=300;
+var MB_COVERS={violet:"linear-gradient(135deg,#6d28d9,#c084fc)", ocean:"linear-gradient(135deg,#0284c7,#818cf8)", sunset:"linear-gradient(135deg,#f97316,#ec4899)",
+  forest:"linear-gradient(135deg,#047857,#a3e635)", night:"linear-gradient(135deg,#0f172a,#4338ca 70%,#a78bfa)", blush:"linear-gradient(135deg,#f9a8d4,#fde68a)",
+  mint:"linear-gradient(135deg,#5eead4,#a5b4fc)", ember:"linear-gradient(135deg,#7f1d1d,#f59e0b)"};
+function mbMe(){ return curUser?String(curUser.eid).toLowerCase():""; }
+function mbSeen(){ return +(lsraw("meinote.portal.mbseen."+mbMe())||0); }
+function mbAgo(ts){ var s=Math.max(1,Math.round((Date.now()-ts)/1000)); if(s<45) return "just now"; var m=Math.round(s/60); if(m<60) return m+"m";
+  var h=Math.round(m/60); if(h<24) return h+"h"; var d=Math.round(h/24); if(d<7) return d+"d"; var dt=new Date(ts);
+  return dt.toLocaleDateString(undefined,{month:"short",day:"numeric",year:(dt.getFullYear()!==new Date().getFullYear()?"numeric":undefined)}); }
+function mbText(s){ return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g,"<br>"); }
+function mbFind(o,id){ return ((o&&o.posts)||[]).filter(function(p){ return p.id===id; })[0]||null; }
+function mbId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function mbName(eid){ return esc(nickOf(eid)); }
+function mbShort(){ var n=(curUser&&curUser.nick)||""; return n?n.split(/\s+/)[0]:"there"; }
+
+function mbCss(){
+  if(document.getElementById("mbCss")) return;
+  var s=document.createElement("style"); s.id="mbCss"; s.textContent=[
+  "#mbPanel{position:fixed;top:var(--mbTop,46px);right:0;bottom:0;width:min(480px,100vw);z-index:2147482000;display:flex;flex-direction:column;background:#eef0f6;box-shadow:-18px 0 44px rgba(15,23,42,.28);border-left:1px solid #dde1ec;font:14px/1.5 Inter,'Segoe UI',system-ui,sans-serif;color:#1c1e29;animation:mbIn .22s ease}",
+  "#mbPanel.wide{width:min(780px,100vw)}",
+  "@keyframes mbIn{from{transform:translateX(34px);opacity:0}}",
+  "#mbPanel *{box-sizing:border-box}",
+  "#mbPanel button{font:inherit;cursor:pointer;border:0;border-radius:10px;background:none;color:inherit;font-weight:600;margin:0;width:auto}",
+  ".mb-head{display:flex;align-items:center;gap:4px;padding:9px 10px 9px 14px;background:#fff;border-bottom:1px solid #e3e6ef}",
+  ".mb-logo{font-weight:800;font-size:19px;letter-spacing:-.02em;color:#5b21b6;display:flex;align-items:center;gap:7px;margin-right:6px;white-space:nowrap}",
+  ".mb-logo i,#mbPill i{font-style:normal;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#6d28d9,#a855f7);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;box-shadow:0 3px 8px rgba(109,40,217,.35)}",
+  ".mb-logo b{color:#1c1e29;font-weight:800}",
+  ".mb-tabs{display:flex;gap:2px}",
+  "#mbPanel .mb-tabs button{padding:6px 10px;color:#5d6275;font-size:13px;white-space:nowrap}",
+  "#mbPanel .mb-tabs button.on{background:#f1eafe;color:#5b21b6}",
+  "#mbPanel .mb-ico{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:#5d6275;font-size:15px;flex:none}",
+  "#mbPanel .mb-ico:hover,#mbPanel .mb-tabs button:hover{background:#f2f3f7}",
+  ".mb-sp{flex:1}",
+  ".mb-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}",
+  ".mb-card{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(20,24,40,.06),0 0 0 1px #e6e8f0;flex:none}",
+  ".mb-compose{padding:12px 14px}",
+  ".mb-crow{display:flex;gap:10px;align-items:flex-start}",
+  "#mbPanel textarea,#mbPanel input[type=text]{font:inherit;color:inherit;margin:0}",
+  ".mb-compose textarea{flex:1;min-height:44px;max-height:240px;resize:none;border:0;background:#f2f3f7;border-radius:14px;padding:11px 14px;outline:none;width:auto}",
+  ".mb-compose textarea:focus{background:#f4f0fe;box-shadow:0 0 0 2px #ddd0fb}",
+  ".mb-cbar{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid #eef0f5}",
+  ".mb-chip{padding:7px 12px;border-radius:10px;color:#5d6275;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center}",
+  ".mb-chip:hover{background:#f2f3f7}",
+  "#mbPanel .mb-go{margin-left:auto;background:linear-gradient(135deg,#6d28d9,#8b5cf6);color:#fff;padding:8px 20px;border-radius:11px}",
+  "#mbPanel .mb-go:disabled{opacity:.45;cursor:default}",
+  ".mb-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-left:50px}",
+  ".mb-thumbs span{position:relative}",
+  ".mb-thumbs img{width:78px;height:78px;object-fit:cover;border-radius:10px;display:block}",
+  "#mbPanel .mb-thumbs button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:#1c1e29;color:#fff;font-size:11px;line-height:22px;padding:0}",
+  ".mb-count{font-size:11.5px;color:#9a9fb2}",
+  ".mb-post{padding:12px 14px 4px}",
+  ".mb-ph{display:flex;align-items:center;gap:10px}",
+  ".mb-ph>span:first-child{cursor:pointer;display:inline-flex}",
+  ".mb-name{font-weight:700;color:#1c1e29;cursor:pointer}",
+  ".mb-name:hover{text-decoration:underline}",
+  ".mb-meta{font-size:12px;color:#8a8fa3}",
+  ".mb-txt{margin:10px 0 2px;word-break:break-word;font-size:14.5px}",
+  ".mb-txt a,.mb-bub a{color:#6d28d9}",
+  ".mb-gal{display:grid;gap:3px;margin:10px -14px 0;grid-template-columns:1fr 1fr}",
+  ".mb-gal.n1{grid-template-columns:1fr}",
+  ".mb-gal img{width:100%;display:block;cursor:zoom-in;background:#eef0f6;object-fit:cover;aspect-ratio:1/1}",
+  ".mb-gal.n1 img{aspect-ratio:auto;max-height:460px;object-fit:contain;background:#f6f7fb}",
+  ".mb-gal.n3 img:first-child{grid-column:1/3;aspect-ratio:2/1}",
+  ".mb-stats{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#7b8094;padding:9px 0 7px;min-height:20px}",
+  ".mb-stats .r{margin-left:auto;display:flex;gap:10px}",
+  ".mb-rxs{display:inline-flex;align-items:center;gap:5px;cursor:default}",
+  ".mb-rxs em{font-style:normal;letter-spacing:-3px;margin-right:3px}",
+  ".mb-upn{color:#6d28d9;font-weight:700}",
+  ".mb-acts{display:flex;border-top:1px solid #eef0f5;padding:3px 0}",
+  "#mbPanel .mb-acts button{flex:1;padding:8px 4px;color:#5d6275;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:6px}",
+  "#mbPanel .mb-acts button:hover{background:#f4f5f9}",
+  "#mbPanel .mb-acts button.on{color:#6d28d9}",
+  "#mbPanel .mb-acts .mb-up.on{background:#f5f0ff}",
+  ".mb-picker{display:flex;gap:2px;padding:5px;margin:2px auto 8px;background:#fff;border-radius:999px;box-shadow:0 8px 24px rgba(20,24,40,.18),0 0 0 1px #eceef4;width:max-content;max-width:100%;animation:mbPop .16s ease}",
+  "@keyframes mbPop{from{transform:scale(.8) translateY(6px);opacity:0}}",
+  "#mbPanel .mb-picker button{font-size:23px;width:42px;height:42px;border-radius:50%;transition:transform .12s;padding:0}",
+  "#mbPanel .mb-picker button:hover{transform:scale(1.28) translateY(-4px)}",
+  "#mbPanel .mb-picker button.on{background:#f1eafe}",
+  ".mb-re{border-top:1px solid #eef0f5;padding:9px 0 8px;display:flex;flex-direction:column;gap:9px}",
+  ".mb-rrow{display:flex;gap:8px;align-items:flex-start}",
+  ".mb-rrow>span:first-child{cursor:pointer;display:inline-flex;flex:none}",
+  ".mb-bub{background:#f2f3f7;border-radius:14px;padding:6px 12px;min-width:0;max-width:100%;display:inline-block}",
+  ".mb-bub .mb-name{font-size:12.5px}",
+  ".mb-bub div{word-break:break-word;font-size:13.5px}",
+  ".mb-rmeta{font-size:11px;color:#9a9fb2;margin:2px 0 0 12px;display:flex;gap:10px}",
+  "#mbPanel .mb-rmeta button{font-size:11px;color:#9a9fb2;padding:0;font-weight:700}",
+  "#mbPanel .mb-rmeta button:hover{color:#dc2626}",
+  ".mb-rin{display:flex;gap:8px;align-items:center}",
+  "#mbPanel .mb-rin input{flex:1;border:0;background:#f2f3f7;border-radius:999px;padding:8px 14px;outline:none;min-width:0;width:auto;height:auto}",
+  "#mbPanel .mb-rin input:focus{box-shadow:0 0 0 2px #ddd0fb;background:#f4f0fe}",
+  "#mbPanel .mb-rin button{color:#6d28d9;padding:6px 10px}",
+  "#mbPanel .mb-more{color:#6d28d9;font-size:12.5px;text-align:left;padding:0 0 0 36px;align-self:flex-start}",
+  "#mbPanel .mb-del{margin-left:auto;color:#9a9fb2;width:32px;height:32px;padding:0;flex:none}",
+  "#mbPanel .mb-del:hover{background:#fdecec;color:#dc2626}",
+  ".mb-empty{text-align:center;color:#7b8094;padding:34px 18px}",
+  ".mb-empty b{display:block;font-size:30px;margin-bottom:4px}",
+  "#mbPanel .mb-moreposts{align-self:center;background:#fff;box-shadow:0 0 0 1px #e1e4ee;padding:8px 18px;color:#5b21b6}",
+  ".mb-cover{height:128px;border-radius:16px 16px 0 0;position:relative}",
+  ".mb-pbox{padding:0 18px 16px;margin-top:-50px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;position:relative}",
+  ".mb-pav{border:4px solid #fff;border-radius:50%;display:inline-flex;background:#fff;box-shadow:0 4px 14px rgba(20,24,40,.15)}",
+  ".mb-pname{font-size:21px;font-weight:800;line-height:1.2;margin-top:2px}",
+  ".mb-pbio{color:#3d4152;white-space:pre-wrap;word-break:break-word;font-size:14px}",
+  ".mb-pmeta{display:flex;flex-wrap:wrap;gap:6px}",
+  ".mb-tag{font-size:12px;background:#f2f3f7;color:#4b5064;border-radius:999px;padding:3px 10px}",
+  ".mb-tag.priv{background:#fef3c7;color:#92400e}",
+  ".mb-pbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}",
+  ".mb-lock{display:flex;align-items:center;gap:12px;padding:18px;color:#4b5064}",
+  ".mb-lock b{font-size:26px}",
+  ".mb-sec{font-weight:800;font-size:15px;padding:2px 4px;display:flex;align-items:center;gap:8px}",
+  ".mb-sec span{font-weight:600;color:#8a8fa3;font-size:12.5px}",
+  ".mb-games{padding:12px 14px}",
+  ".mb-games .g{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}",
+  ".mb-games .g div{background:linear-gradient(135deg,#f5f0ff,#eef2ff);border-radius:12px;padding:8px 12px;font-size:12px;color:#4b5064;min-width:120px}",
+  ".mb-games .g b{display:block;font-size:17px;color:#4c1d95}",
+  ".mb-form{padding:14px 16px;display:flex;flex-direction:column;gap:8px}",
+  ".mb-form>label{font-size:12.5px;font-weight:700;color:#4b5064;margin-top:4px}",
+  "#mbPanel .mb-form textarea{width:100%;min-height:84px;border:1px solid #dfe3ee;border-radius:12px;padding:10px 12px;resize:vertical;outline:none;background:#fff}",
+  "#mbPanel .mb-form textarea:focus{border-color:#a78bfa;box-shadow:0 0 0 3px #ede4fe}",
+  ".mb-sw{display:flex;gap:8px;flex-wrap:wrap}",
+  "#mbPanel .mb-sw button{width:46px;height:30px;border-radius:9px;padding:0}",
+  "#mbPanel .mb-sw button.on{outline:3px solid #6d28d9;outline-offset:2px}",
+  ".mb-tog{display:flex;align-items:flex-start;gap:10px;font-size:13.5px;cursor:pointer;margin-top:6px}",
+  "#mbPanel .mb-tog input{width:18px;height:18px;margin-top:2px;accent-color:#6d28d9;flex:none}",
+  "#mbPanel .mb-btn{background:#f1eafe;color:#5b21b6;padding:8px 14px}",
+  "#mbPanel .mb-btn:hover{background:#e9defd}",
+  "#mbPanel .mb-btn.pri{background:linear-gradient(135deg,#6d28d9,#8b5cf6);color:#fff}",
+  "#mbPanel .mb-back{align-self:flex-start;color:#5b21b6;padding:4px 8px}",
+  "#mbPill{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:9px;padding:7px 16px 7px 8px;border:0;border-radius:999px;background:#fff;color:#4c1d95;font:700 13.5px Inter,'Segoe UI',system-ui,sans-serif;box-shadow:0 10px 30px rgba(15,23,42,.32),0 0 0 1px rgba(109,40,217,.15);cursor:pointer;animation:mbPop .2s ease}",
+  "#mbPill:hover{box-shadow:0 12px 34px rgba(15,23,42,.38),0 0 0 2px rgba(109,40,217,.35)}",
+  ".mbdot{background:#ef4444;color:#fff;border-radius:999px;font-size:11px;line-height:17px;padding:0 6px;margin-left:6px;font-weight:800;display:inline-block}",
+  "#mbLight{position:fixed;inset:0;z-index:2147482600;background:rgba(10,12,20,.9);display:flex;align-items:center;justify-content:center;cursor:zoom-out}",
+  "#mbLight img{max-width:94vw;max-height:92vh;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}",
+  "@media(max-width:560px){#mbPanel,#mbPanel.wide{width:100vw}#mbPanel .mb-tabs button{padding:6px 7px}.mb-logo span{display:none}}",
+  "@media(prefers-reduced-motion:reduce){#mbPanel,#mbPill,.mb-picker{animation:none}}"
+  ].join("\n");
+  document.head.appendChild(s);
+}
+
+function mbBuild(){
+  if($("mbPanel")) return; mbCss();
+  var p=document.createElement("div"); p.id="mbPanel"; p.hidden=true; p.setAttribute("role","dialog"); p.setAttribute("aria-label","meiBook");
+  p.innerHTML='<div class="mb-head"><span class="mb-logo"><i>m</i><span>mei<b>Book</b></span></span>'+
+    '<nav class="mb-tabs"><button type="button" data-t="top" title="Most upped first">🔥 Top</button><button type="button" data-t="new" title="Newest first">🕒 New</button><button type="button" data-t="me" title="Your profile">👤 Me</button></nav>'+
+    '<span class="mb-sp"></span><button type="button" class="mb-ico" id="mbRefresh" title="Refresh">⟳</button><button type="button" class="mb-ico" id="mbWide" title="Wider / narrower">⤢</button>'+
+    '<button type="button" class="mb-ico" id="mbMin" title="Minimize — back to MeiNote (Esc)">▁</button><button type="button" class="mb-ico" id="mbX" title="Close meiBook">✕</button></div>'+
+    '<div class="mb-body" id="mbBody"></div>';
+  document.body.appendChild(p);
+  var pill=document.createElement("button"); pill.id="mbPill"; pill.type="button"; pill.hidden=true; pill.title="Back to meiBook";
+  pill.innerHTML='<i>m</i>meiBook<span class="mbdot" hidden></span>'; document.body.appendChild(pill);
+  pill.onclick=function(){ mbOpen(); };
+  $("mbMin").onclick=mbMinimize; $("mbX").onclick=mbClose;
+  $("mbRefresh").onclick=async function(){ this.disabled=true; await mbLoad(); if(MB.viewEid) await mbGetProf(MB.viewEid,true); mbRender(false); mbMarkSeen(); this.disabled=false; };
+  $("mbWide").onclick=function(){ p.classList.toggle("wide"); lsSetRaw("meinote.portal.mbwide",p.classList.contains("wide")?"1":""); };
+  if(lsraw("meinote.portal.mbwide")) p.classList.add("wide");
+  [].forEach.call(p.querySelectorAll(".mb-tabs button"),function(b){ b.onclick=function(){
+    MB.tab=b.dataset.t==="me"?MB.tab:b.dataset.t; MB.viewEid=(b.dataset.t==="me")?mbMe():null; MB.edit=false; MB.picker=null; mbRender(true); }; });
+  var body=$("mbBody");
+  body.addEventListener("click",mbClick);
+  body.addEventListener("input",mbInput);
+  body.addEventListener("keydown",function(e){ var t=e.target;
+    if(t.classList&&t.classList.contains("mb-rtxt")&&e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); mbReply(t.dataset.id); }
+    else if(t.id==="mbTxt"&&e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); mbPost(); } });
+  body.addEventListener("change",function(e){ if(e.target.id==="mbFile"){ mbPickImgs(e.target.files); } });
+  body.addEventListener("paste",function(e){ if(!e.target||e.target.id!=="mbTxt") return; var fs=[].slice.call((e.clipboardData&&e.clipboardData.files)||[]).filter(function(f){ return /^image\//.test(f.type); });
+    if(fs.length){ e.preventDefault(); mbPickImgs(fs); } });
+  document.addEventListener("keydown",function(e){ if(e.key!=="Escape") return; if($("mbLight")){ $("mbLight").remove(); return; } if(MB.open&&!MB.min&&$("nickModal").hidden) mbMinimize(); });
+  try{ new MutationObserver(function(){ if($("nickModal").hidden&&MB.open&&!MB.min){ var k=mbMe(); MB.profT[k]=0; if(MB.viewEid) mbGetProf(MB.viewEid,true).then(function(){ mbRender(false); }); else mbRender(false); } })
+    .observe($("nickModal"),{attributes:true,attributeFilter:["hidden"]}); }catch(e){}
+}
+
+function mbInstallButton(){
+  mbCss(); if($("meiBook")||!CFG.chatRaw) return; var q=$("meiQuiz"); if(!q||!q.parentNode) return;
+  var b=document.createElement("button"); b.id="meiBook"; b.type="button"; b.style.marginRight="8px"; b.title="meiBook — the MeiNote community";
+  b.innerHTML='📘 meiBook<span class="mbdot" hidden></span>'; q.parentNode.insertBefore(b,q);
+  b.onclick=function(){ if(MB.open&&!MB.min) mbMinimize(); else mbOpen(); };
+}
+
+async function mbOpen(){
+  if(!curUser) return; mbBuild();
+  var p=$("mbPanel"), bar=document.querySelector("#screen-mei .meibar");
+  if(bar) p.style.setProperty("--mbTop",Math.max(0,Math.round(bar.getBoundingClientRect().bottom))+"px");
+  p.hidden=false; $("mbPill").hidden=true; MB.open=true; MB.min=false; mbBadge();
+  var first=!MB.feed; if(first) $("mbBody").innerHTML='<div class="mb-card mb-empty"><b>📘</b>Opening meiBook…</div>'; else mbRender(false);
+  await mbLoad(); mbRender(first); mbMarkSeen();
+}
+function mbMinimize(){ if(!MB.open) return; $("mbPanel").hidden=true; $("mbPill").hidden=false; MB.min=true; MB.picker=null; mbBadge(); try{ $("meiFrame").focus(); }catch(e){} }
+function mbClose(){ MB.open=false; MB.min=false; MB.picker=null; var p=$("mbPanel"); if(p) p.hidden=true; var q=$("mbPill"); if(q) q.hidden=true; mbBadge(); try{ $("meiFrame").focus(); }catch(e){} }
+
+async function mbLoad(){
+  try{ var j=await chatLiveJson(MB_PATH); if(j&&Array.isArray(j.posts)) MB.feed=j; else if(!MB.feed) MB.feed={posts:[]}; }
+  catch(e){ if(!MB.feed) MB.feed={posts:[]}; }
+  return MB.feed;
+}
+function mbPrune(o){
+  if(JSON.stringify(o).length<600000) return;            // keep the feed small enough to load quickly; oldest posts drop off first
+  o.posts.sort(function(a,b){ return a.ts-b.ts; });
+  while(o.posts.length>1&&JSON.stringify(o).length>540000) o.posts.shift();
+}
+async function mbMutate(fn,msg){
+  var tok=await loadChatToken(); if(!tok){ toastMsg("meiBook needs messaging turned on — ask your admin."); return false; }
+  var saved=null;
+  var ok=await chatPutRetry(MB_PATH,function(o){ if(!Array.isArray(o.posts)) o.posts=[]; if(fn(o)===false) return false; o.u=Date.now(); mbPrune(o); saved=o; },msg||"meibook");
+  if(ok&&saved){ MB.feed=JSON.parse(JSON.stringify(saved)); try{ chatLiveSet(MB_PATH,saved); }catch(e){} }
+  return ok;
+}
+async function mbFail(msg){ toastMsg(msg||"Couldn't save that — check your connection and try again."); await mbLoad(); mbRender(false); }
+
+/* ---------- rendering ---------- */
+function mbSorted(){
+  var posts=((MB.feed&&MB.feed.posts)||[]).slice();
+  if(MB.tab==="new") posts.sort(function(a,b){ return b.ts-a.ts; });
+  else posts.sort(function(a,b){ return Object.keys(b.up||{}).length-Object.keys(a.up||{}).length || b.ts-a.ts; });
+  return posts;
+}
+function mbRender(resetScroll){
+  var body=$("mbBody"); if(!body) return;
+  var me=mbMe(), viewingMe=MB.viewEid&&MB.viewEid===me;
+  [].forEach.call(document.querySelectorAll("#mbPanel .mb-tabs button"),function(b){ var t=b.dataset.t; b.classList.toggle("on", t==="me"?!!viewingMe:(!MB.viewEid&&MB.tab===t)); });
+  var a=document.activeElement, fk=null, ss=0, se=0;
+  if(a&&body.contains(a)&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT")){ fk=a.id?("#"+a.id):(a.dataset&&a.dataset.id?'.mb-rtxt[data-id="'+a.dataset.id+'"]':null); try{ ss=a.selectionStart; se=a.selectionEnd; }catch(e){} }
+  var top=body.scrollTop;
+  body.innerHTML=MB.viewEid?mbProfileHtml(MB.viewEid):mbFeedHtml();
+  body.scrollTop=resetScroll?0:top;
+  if(fk){ var n=body.querySelector(fk); if(n){ try{ n.focus({preventScroll:true}); n.setSelectionRange(ss,se); }catch(e){} } }
+  var t=$("mbTxt"); if(t) mbGrow(t);
+  MB.sig=(MB.feed&&MB.feed.u||0)+":"+((MB.feed&&MB.feed.posts)||[]).length;
+}
+function mbGrow(t){ t.style.height="auto"; t.style.height=Math.min(240,t.scrollHeight+2)+"px"; }
+function mbComposer(){
+  var me=mbMe(), n=(MB.draft||"").length, can=!!((MB.draft||"").trim()||MB.imgs.length)&&!MB.busy;
+  return '<div class="mb-card mb-compose"><div class="mb-crow">'+avatarHtml(me,40)+
+    '<textarea id="mbTxt" rows="1" maxlength="'+MB_MAXTXT+'" placeholder="What\'s on your mind, '+esc(mbShort())+'?">'+esc(MB.draft||"")+'</textarea></div>'+
+    (MB.imgs.length?'<div class="mb-thumbs">'+MB.imgs.map(function(src,i){ return '<span><img src="'+src+'" alt=""><button type="button" data-act="rmimg" data-i="'+i+'" title="Remove">✕</button></span>'; }).join("")+'</div>':'')+
+    '<div class="mb-cbar"><label class="mb-chip" title="Add up to '+MB_MAXIMG+' pictures (you can also paste one)">📷 Photo<input type="file" id="mbFile" accept="image/*" multiple hidden></label>'+
+    '<span class="mb-count" id="mbCnt">'+(n>MB_MAXTXT-200?(MB_MAXTXT-n)+" left":"")+'</span>'+
+    '<button type="button" class="mb-go" id="mbPost" data-act="post"'+(can?'':' disabled')+'>'+(MB.busy?'Posting…':'Post')+'</button></div></div>';
+}
+function mbFeedHtml(){
+  var posts=mbSorted(), shown=posts.slice(0,MB.limit);
+  return mbComposer()+
+    (posts.length? shown.map(mbPostHtml).join("") : '<div class="mb-card mb-empty"><b>🌱</b>No posts yet. Say hi and start the conversation!</div>')+
+    (posts.length>MB.limit?'<button type="button" class="mb-moreposts" data-act="moreposts">Show more posts</button>':'');
+}
+function mbPostHtml(p){
+  var me=mbMe(), ups=Object.keys(p.up||{}), upOn=!!(p.up&&p.up[me]), rx=p.rx||{}, rk=Object.keys(rx), myRx=rx[me], re=p.re||[], canDel=(p.a===me||isSuper(me));
+  var cnt={}; rk.forEach(function(k){ cnt[rx[k]]=(cnt[rx[k]]||0)+1; });
+  var topE=Object.keys(cnt).sort(function(a,b){ return cnt[b]-cnt[a]; }).slice(0,3);
+  var imgs=p.img||[];
+  var h='<article class="mb-card mb-post" data-post="'+esc(p.id)+'"><div class="mb-ph"><span data-eid="'+esc(p.a)+'">'+avatarHtml(p.a,40)+'</span><div style="min-width:0">'+
+    '<span class="mb-name" data-eid="'+esc(p.a)+'">'+mbName(p.a)+'</span><div class="mb-meta" title="'+esc(new Date(p.ts).toLocaleString())+'">'+mbAgo(p.ts)+(ups.length?' · <span class="mb-upn">⬆ '+ups.length+'</span>':'')+'</div></div>'+
+    (canDel?'<button type="button" class="mb-del" data-act="del" data-id="'+esc(p.id)+'" title="Delete this post permanently">🗑</button>':'')+'</div>'+
+    (p.t?'<div class="mb-txt">'+mbText(p.t)+'</div>':'')+
+    (imgs.length?'<div class="mb-gal n'+Math.min(4,imgs.length)+'">'+imgs.slice(0,4).map(function(src,i){ return '<img src="'+esc(MB.cache[p.id+"_"+i]||(CFG.chatRaw+src))+'" alt="Picture" loading="lazy" data-full="1">'; }).join("")+'</div>':'')+
+    '<div class="mb-stats">'+(rk.length?'<span class="mb-rxs" title="'+esc(rk.map(function(k){ return rx[k]+" "+nickOf(k); }).join("\n"))+'"><em>'+topE.join("")+'</em>'+rk.length+'</span>':'')+
+    '<span class="r">'+(ups.length?'<span title="'+esc(ups.map(function(k){ return nickOf(k); }).join("\n"))+'">'+ups.length+' up'+(ups.length>1?'s':'')+'</span>':'')+
+    (re.length?'<span style="cursor:pointer" data-act="re" data-id="'+esc(p.id)+'">'+re.length+' repl'+(re.length>1?'ies':'y')+'</span>':'')+'</span></div>'+
+    (MB.picker===p.id?'<div class="mb-picker">'+MB_RX.map(function(e){ return '<button type="button" data-act="rx" data-id="'+esc(p.id)+'" data-e="'+e+'" class="'+(myRx===e?'on':'')+'" title="'+(myRx===e?'Remove reaction':'React '+e)+'">'+e+'</button>'; }).join("")+'</div>':'')+
+    '<div class="mb-acts"><button type="button" class="mb-up'+(upOn?' on':'')+'" data-act="up" data-id="'+esc(p.id)+'" title="Up this post — the more ups, the higher it goes">⬆ '+(upOn?'Upped':'Up')+'</button>'+
+    '<button type="button" class="'+(myRx?'on':'')+'" data-act="pick" data-id="'+esc(p.id)+'">'+(myRx||'😊')+' '+(myRx?'Reacted':'React')+'</button>'+
+    '<button type="button" data-act="re" data-id="'+esc(p.id)+'">💬 Reply</button></div>';
+  var open=!!MB.openRe[p.id];
+  if(open||re.length){
+    var list=open?re:re.slice(-1);
+    h+='<div class="mb-re">'+(!open&&re.length>1?'<button type="button" class="mb-more" data-act="re" data-id="'+esc(p.id)+'">View all '+re.length+' replies</button>':'')+
+      list.map(function(r){ var mine=(r.a===me||isSuper(me));
+        return '<div class="mb-rrow"><span data-eid="'+esc(r.a)+'">'+avatarHtml(r.a,28)+'</span><div style="min-width:0"><div class="mb-bub"><span class="mb-name" data-eid="'+esc(r.a)+'">'+mbName(r.a)+'</span><div>'+mbText(r.t)+'</div></div>'+
+          '<div class="mb-rmeta"><span title="'+esc(new Date(r.ts).toLocaleString())+'">'+mbAgo(r.ts)+'</span>'+(mine?'<button type="button" data-act="rdel" data-id="'+esc(p.id)+'" data-rid="'+esc(r.id)+'">Delete</button>':'')+'</div></div></div>'; }).join("")+
+      (open?'<div class="mb-rin">'+avatarHtml(me,28)+'<input type="text" class="mb-rtxt" data-id="'+esc(p.id)+'" maxlength="'+MB_MAXRE+'" placeholder="Write a reply…" value="'+esc(MB.rdraft[p.id]||"")+'"><button type="button" data-act="rsend" data-id="'+esc(p.id)+'">Send</button></div>':'')+
+      '</div>';
+  }
+  return h+'</article>';
+}
+
+/* ---------- profiles ---------- */
+async function mbGetProf(k,force){
+  if(!force&&MB.prof[k]&&Date.now()-(MB.profT[k]||0)<120000) return MB.prof[k];
+  try{ var d=await chatLiveJson(await acctPath(k)); MB.prof[k]=d||{}; MB.profT[k]=Date.now();
+    if(d){ nickMap[k]=d.nick||nickMap[k]||""; dirHide[k]=!!d.hideEid; dirPic[k]=d.pic||""; } }catch(e){ if(!MB.prof[k]) MB.prof[k]={}; }
+  return MB.prof[k];
+}
+async function mbGetQuiz(){ if(MB.quiz&&Date.now()-MB.quizT<180000) return MB.quiz; try{ MB.quiz=(await chatLiveJson("quiz.json"))||{}; MB.quizT=Date.now(); }catch(e){ MB.quiz=MB.quiz||{}; } return MB.quiz; }
+function mbGamesHtml(k,self){
+  var lv=(MB.quiz&&MB.quiz.lv)||{}, L=(typeof QZLV!=="undefined"&&QZLV)||{}, out=[];
+  Object.keys(L).forEach(function(key){ var t=lv[key]||{}, p=t[k]; if(!p||p.hidden) return;
+    var rank=1+Object.keys(t).filter(function(o){ return !t[o].hidden&&(t[o].best||0)>(p.best||0); }).length;
+    out.push('<div><b>'+(p.best||0)+'</b>'+L[key].icon+' '+esc(L[key].name)+' best'+(rank<=3?' · '+["🥇","🥈","🥉"][rank-1]:' · #'+rank)+'<br>'+(p.games||0)+' game'+((p.games||0)===1?'':'s')+(key==="survival"?' · '+(p.mostRight||0)+' survived':' · '+(p.bestAcc||0)+'% accuracy')+'</div>'); });
+  if(out.length) return '<div class="mb-card mb-games"><div class="mb-sec">🎮 MeiNote games <span>quiz leaderboard</span></div><div class="g">'+out.join("")+'</div></div>';
+  if(self) return '<div class="mb-card mb-games"><div class="mb-sec">🎮 MeiNote games</div><div class="mb-count" style="font-size:13px;margin:6px 0 8px">Play the quiz with “Show my scores on the leaderboard” on, and your best scores show up here.</div><button type="button" class="mb-btn" data-act="quiz">🧠 Play the quiz</button></div>';
+  return "";
+}
+function mbProfileHtml(k){
+  var me=mbMe(), self=(k===me), d=MB.prof[k], admin=isSuper(me);
+  if(!d||!MB.quiz){ Promise.all([mbGetProf(k),mbGetQuiz()]).then(function(){ if(MB.viewEid===k) mbRender(false); });
+    if(!d) return (self?'':'<button type="button" class="mb-back" data-act="back">← Back to feed</button>')+'<div class="mb-card mb-empty"><b>👤</b>Loading profile…</div>'; }
+  var priv=!!d.priv, locked=priv&&!self&&!admin, cover=MB_COVERS[self&&MB.edit&&MB.editCover?MB.editCover:d.cover]||MB_COVERS.violet;
+  var posts=((MB.feed&&MB.feed.posts)||[]).filter(function(p){ return p.a===k; }).sort(function(a,b){ return b.ts-a.ts; });
+  var upsGot=posts.reduce(function(s,p){ return s+Object.keys(p.up||{}).length; },0);
+  var sch=d.schedule&&SCHED[d.schedule]?SCHED[d.schedule]:"";
+  var tags=[];
+  if(priv) tags.push('<span class="mb-tag priv">🔒 Private'+(admin&&!self?' · you can see it as admin':'')+'</span>');
+  if(!locked){ if(sch) tags.push('<span class="mb-tag">🕘 '+esc(sch)+'</span>'); if(d.created) tags.push('<span class="mb-tag">📅 Joined '+esc(new Date(d.created).toLocaleDateString(undefined,{month:"short",year:"numeric"}))+'</span>');
+    tags.push('<span class="mb-tag">📝 '+posts.length+' post'+(posts.length===1?'':'s')+'</span>'); if(upsGot) tags.push('<span class="mb-tag">⬆ '+upsGot+' up'+(upsGot===1?'':'s')+' received</span>'); }
+  var h=(self?'':'<button type="button" class="mb-back" data-act="back">← Back to feed</button>')+
+    '<div class="mb-card"><div class="mb-cover" style="background:'+cover+'"></div><div class="mb-pbox"><span class="mb-pav">'+avatarHtml(k,96)+'</span>'+
+    '<div class="mb-pname">'+mbName(k)+'</div>'+
+    (d.bio?'<div class="mb-pbio">'+mbText(d.bio)+'</div>':(self?'<div class="mb-pbio" style="color:#9a9fb2">Add an intro so everyone gets to know you ✨</div>':''))+
+    (tags.length?'<div class="mb-pmeta">'+tags.join("")+'</div>':'')+
+    (self&&!MB.edit?'<div class="mb-pbtns"><button type="button" class="mb-btn pri" data-act="editp">✏️ Edit profile</button><button type="button" class="mb-btn" data-act="pic">📷 Name &amp; picture</button></div>':'')+
+    '</div></div>';
+  if(self&&MB.edit){
+    var cv=MB.editCover||d.cover||"violet";
+    h+='<div class="mb-card mb-form"><label for="mbBio">Intro</label><textarea id="mbBio" maxlength="'+MB_MAXBIO+'" placeholder="Say hi! What you love, your specialty, your go-to snack…">'+esc(d.bio||"")+'</textarea>'+
+      '<span class="mb-count" id="mbBioCnt">'+(d.bio||"").length+' / '+MB_MAXBIO+'</span>'+
+      '<label>Cover colour</label><div class="mb-sw">'+Object.keys(MB_COVERS).map(function(c){ return '<button type="button" data-act="cover" data-c="'+c+'" class="'+(c===cv?'on':'')+'" style="background:'+MB_COVERS[c]+'" title="'+c+'"></button>'; }).join("")+'</div>'+
+      '<label class="mb-tog"><input type="checkbox" id="mbPriv"'+(d.priv?' checked':'')+'><span><b>Private profile</b><br><span class="mb-count" style="font-size:12.5px">Others only see your picture, name and intro on your profile. Your posts and replies still show in the meiBook feed.</span></span></label>'+
+      '<div class="mb-pbtns" style="margin-top:6px"><button type="button" class="mb-btn pri" data-act="savep" id="mbSaveP">Save profile</button><button type="button" class="mb-btn" data-act="cancelp">Cancel</button></div></div>';
+  }
+  if(locked) return h+'<div class="mb-card mb-lock"><b>🔒</b><div><b style="font-size:15px;display:block">This profile is private</b>Only their picture and intro are visible.</div></div>';
+  h+=mbGamesHtml(k,self);
+  h+='<div class="mb-sec">'+(self?'Your posts':'Posts')+' <span>'+posts.length+'</span></div>';
+  h+=posts.length?posts.map(mbPostHtml).join(""):'<div class="mb-card mb-empty"><b>📝</b>'+(self?'You haven\'t posted yet. Share something on the feed!':'No posts yet.')+'</div>';
+  return h;
+}
+async function mbSaveProfile(){
+  var me=mbMe(), bio=($("mbBio").value||"").trim().slice(0,MB_MAXBIO), cover=MB.editCover||(MB.prof[me]&&MB.prof[me].cover)||"violet", priv=!!$("mbPriv").checked;
+  var tok=await loadChatToken(); if(!tok){ toastMsg("meiBook needs messaging turned on — ask your admin."); return; }
+  var b=$("mbSaveP"); if(b){ b.disabled=true; b.textContent="Saving…"; }
+  var path=await acctPath(me), saved=null;
+  var ok=await chatPutRetry(path,function(o){ if(!o.eid) o.eid=curUser.eid; o.bio=bio; o.cover=cover; o.priv=priv; saved=o; },"profile");
+  if(ok){ MB.prof[me]=Object.assign({},MB.prof[me]||{},saved||{},{bio:bio,cover:cover,priv:priv}); MB.profT[me]=Date.now(); try{ chatLiveSet(path,MB.prof[me]); }catch(e){}
+    MB.edit=false; MB.editCover=null; mbRender(false); toastMsg("✅ Profile saved."); }
+  else { if(b){ b.disabled=false; b.textContent="Save profile"; } toastMsg("Couldn't save your profile — try again."); }
+}
+
+/* ---------- actions ---------- */
+function mbInput(e){
+  var t=e.target;
+  if(t.id==="mbTxt"){ MB.draft=t.value; mbGrow(t); var n=t.value.length, c=$("mbCnt"); if(c) c.textContent=n>MB_MAXTXT-200?(MB_MAXTXT-n)+" left":""; var b=$("mbPost"); if(b) b.disabled=!(t.value.trim()||MB.imgs.length)||MB.busy; }
+  else if(t.classList.contains("mb-rtxt")) MB.rdraft[t.dataset.id]=t.value;
+  else if(t.id==="mbBio"){ var bc=$("mbBioCnt"); if(bc) bc.textContent=t.value.length+" / "+MB_MAXBIO; }
+}
+function mbClick(e){
+  var t=e.target.closest("[data-act],[data-eid],img[data-full]"); if(!t||!$("mbBody").contains(t)) return;
+  if(t.matches("img[data-full]")) return mbLight(t.src);
+  var act=t.dataset.act, id=t.dataset.id;
+  if(!act&&t.dataset.eid){ MB.viewEid=t.dataset.eid.toLowerCase(); MB.edit=false; MB.picker=null; mbRender(true); return; }
+  if(act==="post") mbPost();
+  else if(act==="rmimg"){ MB.imgs.splice(+t.dataset.i,1); mbRender(false); }
+  else if(act==="up") mbUp(id);
+  else if(act==="pick"){ MB.picker=MB.picker===id?null:id; mbRender(false); }
+  else if(act==="rx") mbReact(id,t.dataset.e);
+  else if(act==="re"){ var wasOpen=!!MB.openRe[id]; MB.openRe[id]=true; MB.picker=null; mbRender(false);
+    if(t.tagName==="BUTTON"&&!t.classList.contains("mb-more")||!wasOpen){ var i=$("mbBody").querySelector('.mb-rtxt[data-id="'+id+'"]'); if(i) try{ i.focus(); i.scrollIntoView({block:"nearest"}); }catch(x){} } }
+  else if(act==="rsend") mbReply(id);
+  else if(act==="rdel") mbDelReply(id,t.dataset.rid);
+  else if(act==="del") mbDelete(id);
+  else if(act==="moreposts"){ MB.limit+=40; mbRender(false); }
+  else if(act==="back"){ MB.viewEid=null; MB.edit=false; mbRender(true); }
+  else if(act==="editp"){ MB.edit=true; MB.editCover=null; mbRender(false); var bi=$("mbBio"); if(bi) try{ bi.focus(); }catch(x){} }
+  else if(act==="cancelp"){ MB.edit=false; MB.editCover=null; mbRender(false); }
+  else if(act==="cover"){ MB.editCover=t.dataset.c; var keep=$("mbBio")?$("mbBio").value:null, pv=$("mbPriv")?$("mbPriv").checked:null; mbRender(false); if(keep!==null&&$("mbBio")) $("mbBio").value=keep; if(pv!==null&&$("mbPriv")) $("mbPriv").checked=pv; }
+  else if(act==="savep") mbSaveProfile();
+  else if(act==="pic"){ try{ $("meiWho").onclick(); }catch(x){} }
+  else if(act==="quiz"){ try{ mbMinimize(); qzOpen(); }catch(x){} }
+}
+function mbLight(src){ var d=document.createElement("div"); d.id="mbLight"; d.innerHTML='<img alt="" src="'+esc(src)+'">'; d.onclick=function(){ d.remove(); }; document.body.appendChild(d); }
+
+async function mbPost(){
+  if(MB.busy) return; var txt=(MB.draft||"").trim(); if(!txt&&!MB.imgs.length) return;
+  var tok=await loadChatToken(); if(!tok){ toastMsg("meiBook needs messaging turned on — ask your admin."); return; }
+  MB.busy=true; mbRender(false);
+  var me=mbMe(), id=mbId(), paths=[], imgs=MB.imgs.slice();
+  for(var i=0;i<imgs.length;i++){
+    var path="mb/img/"+id+"_"+i+".jpg", ok1=false;
+    try{ var r=await tfetch(CFG.chatApi+path,{method:"PUT",headers:chatAuth(),body:JSON.stringify({message:"meibook picture",content:imgs[i].split(",")[1],branch:(CFG.chatBranch||"main")})},45000); ok1=r.ok; }catch(x){}
+    if(!ok1){ MB.busy=false; mbRender(false); toastMsg("Couldn't upload the picture — try again."); return; }
+    MB.cache[id+"_"+i]=imgs[i]; paths.push(path);
+  }
+  var post={id:id,a:me,t:txt.slice(0,MB_MAXTXT),ts:Date.now()}; if(paths.length) post.img=paths;
+  var ok=await mbMutate(function(o){ if(mbFind(o,id)) return; o.posts.push(post); },"meibook post");
+  MB.busy=false;
+  if(ok){ MB.draft=""; MB.imgs=[]; if(!MB.viewEid) MB.tab="new"; mbRender(true); mbMarkSeen(); toastMsg("📘 Posted to meiBook."); }
+  else mbFail("Couldn't post — try again. Your text is still in the box.");
+}
+async function mbUp(id){
+  var me=mbMe(), p=mbFind(MB.feed,id); if(!p) return; var want=!(p.up&&p.up[me]), ts=Date.now();
+  function fn(o){ var q=mbFind(o,id); if(!q) return false; q.up=q.up||{}; if(want) q.up[me]=ts; else delete q.up[me]; }
+  fn(MB.feed); mbRender(false);
+  if(!await mbMutate(fn,"meibook up")) mbFail();
+}
+async function mbReact(id,emo){
+  var me=mbMe(), p=mbFind(MB.feed,id); if(!p) return; var want=(p.rx&&p.rx[me])===emo?null:emo;
+  function fn(o){ var q=mbFind(o,id); if(!q) return false; q.rx=q.rx||{}; if(want) q.rx[me]=want; else delete q.rx[me]; }
+  fn(MB.feed); MB.picker=null; mbRender(false);
+  if(!await mbMutate(fn,"meibook react")) mbFail();
+}
+async function mbReply(id){
+  var txt=(MB.rdraft[id]||"").trim(); if(!txt) return; var me=mbMe(), p=mbFind(MB.feed,id); if(!p) return;
+  var r={id:mbId(),a:me,t:txt.slice(0,MB_MAXRE),ts:Date.now()};
+  function fn(o){ var q=mbFind(o,id); if(!q) return false; q.re=q.re||[]; if(q.re.some(function(x){ return x.id===r.id; })) return; q.re.push(r); if(q.re.length>100) q.re=q.re.slice(-100); }
+  fn(MB.feed); MB.rdraft[id]=""; MB.openRe[id]=true; mbRender(false);
+  var i=$("mbBody").querySelector('.mb-rtxt[data-id="'+id+'"]'); if(i) try{ i.focus(); }catch(x){}
+  if(!await mbMutate(fn,"meibook reply")){ MB.rdraft[id]=txt; mbFail(mbFind(MB.feed,id)?null:"That post was deleted."); }
+}
+async function mbDelReply(id,rid){
+  if(!confirm("Delete this reply permanently?")) return; var me=mbMe(), admin=isSuper(me);
+  function fn(o){ var q=mbFind(o,id); if(!q||!q.re) return false; var n=q.re.length; q.re=q.re.filter(function(x){ return !(x.id===rid&&(x.a===me||admin)); }); if(q.re.length===n) return false; }
+  fn(MB.feed); mbRender(false);
+  if(!await mbMutate(fn,"meibook delete reply")) mbFail();
+}
+async function mbDelete(id){
+  var me=mbMe(), admin=isSuper(me), p=mbFind(MB.feed,id); if(!p||(p.a!==me&&!admin)) return;
+  if(!confirm((p.a===me?"Delete your post":"Delete this post (admin)")+" permanently? It can't be brought back, and posts can't be edited.")) return;
+  var imgs=(p.img||[]).slice();
+  function fn(o){ var i=-1; (o.posts||[]).forEach(function(x,j){ if(x.id===id&&(x.a===me||admin)) i=j; }); if(i<0) return false; o.posts.splice(i,1); }
+  fn(MB.feed); mbRender(false);
+  if(!await mbMutate(fn,"meibook delete")){ if(mbFind(MB.feed,id)) return mbFail(); await mbLoad(); mbRender(false); }
+  for(var k=0;k<imgs.length;k++){ try{ var g=await chatApiGet(imgs[k]); if(g&&g.sha) await tfetch(CFG.chatApi+imgs[k],{method:"DELETE",headers:chatAuth(),body:JSON.stringify({message:"meibook delete picture",sha:g.sha,branch:(CFG.chatBranch||"main")})},12000); }catch(x){} }
+  toastMsg("🗑 Post deleted.");
+}
+async function mbPickImgs(files){
+  files=[].slice.call(files||[]);
+  for(var i=0;i<files.length;i++){
+    if(MB.imgs.length>=MB_MAXIMG){ toastMsg("Up to "+MB_MAXIMG+" pictures per post."); break; }
+    if(!/^image\//.test(files[i].type)) continue;
+    try{ MB.imgs.push(await mbShrink(files[i])); }catch(x){ toastMsg("Couldn't read that picture."); }
+  }
+  mbRender(false);
+}
+function mbShrink(file){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onerror=rej; fr.onload=function(){ var im=new Image(); im.onerror=rej; im.onload=function(){
+  var out=null, max=1280, q=.82;
+  for(var k=0;k<5;k++){ var sc=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.max(1,Math.round(im.width*sc)); c.height=Math.max(1,Math.round(im.height*sc));
+    var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); out=c.toDataURL("image/jpeg",q); if(out.length<480000) break; max=Math.round(max*.8); q=Math.max(.6,q-.06); }
+  res(out); }; im.src=fr.result; }; fr.readAsDataURL(file); }); }
+
+/* ---------- badge & background refresh ---------- */
+function mbBadge(){
+  var me=mbMe(), seen=mbSeen(), n=((MB.feed&&MB.feed.posts)||[]).filter(function(p){ return p.ts>seen&&p.a!==me; }).length, showing=MB.open&&!MB.min;
+  [$("meiBook"),$("mbPill")].forEach(function(b){ if(!b) return; var d=b.querySelector(".mbdot"); if(d){ d.hidden=!n||showing; d.textContent=n>9?"9+":String(n); } });
+}
+function mbMarkSeen(){ var mx=((MB.feed&&MB.feed.posts)||[]).reduce(function(m,p){ return Math.max(m,p.ts||0); },mbSeen()); lsSetRaw("meinote.portal.mbseen."+mbMe(),String(mx)); mbBadge(); }
+async function mbTick(){
+  if(!curUser||$("screen-mei").hidden) return;
+  var showing=MB.open&&!MB.min;
+  if(!showing&&Date.now()-MB.lastBg<240000) return;          // closed: peek for new posts every ~4 minutes
+  MB.lastBg=Date.now(); var before=MB.sig;
+  await mbLoad();
+  var now=(MB.feed&&MB.feed.u||0)+":"+((MB.feed&&MB.feed.posts)||[]).length;
+  if(showing){ if(now!==before&&!MB.busy) mbRender(false); mbMarkSeen(); } else mbBadge();
+}
+function mbStart(){
+  try{ mbInstallButton(); mbBuild(); }catch(e){}
+  if(!MB.timer){ MB.timer=setInterval(function(){ mbTick().catch(function(){}); },45000); }
+  setTimeout(function(){ MB.lastBg=0; mbTick().catch(function(){}); },5000);
+}
+(function(){
+  var _om=openMei; openMei=function(){ var r=_om.apply(this,arguments); try{ mbStart(); }catch(e){} return r; };
+  var _pr=profRefresh; profRefresh=function(){ _pr.apply(this,arguments); if(MB.open&&!MB.min&&!MB.busy){ clearTimeout(MB._pt); MB._pt=setTimeout(function(){ mbRender(false); },300); } };
+  try{ $("meiLogout").addEventListener("click",function(){ mbClose(); MB.feed=null; MB.draft=""; MB.rdraft={}; MB.imgs=[]; MB.viewEid=null; MB.prof={}; MB.profT={}; }); }catch(e){}
+  window.addEventListener("message",function(e){ var d=e&&e.data; if(d&&d.type==="meinote-open-meibook"){ if(MB.open&&!MB.min) mbMinimize(); else mbOpen(); } });
+})();
+/* ===== MEIBOOK END ===== */
 
 })();
 
