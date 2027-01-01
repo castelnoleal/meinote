@@ -640,7 +640,7 @@ async function ensureProfile(eid){                    // fetch one agent's publi
 }
 var _profT=null; function profRefresh(){ clearTimeout(_profT); _profT=setTimeout(function(){ try{ if(!$("chatPanel").hidden){ renderConvos(); if(chatOpenThread){ if(chatOpenWith) $("chatWith").innerHTML="Chat with "+nameHtml(chatOpenWith); $("chatMsgs")._html=""; renderThreadNow(); } } }catch(e){} },150); }
 function avatarHtml(eid,size){
-  var k=String(eid||"").toLowerCase(), pic=(k===meK()&&curUser&&curUser.pic)||dirPic[k], n=nickMap[k]||String(eid||"?"); size=size||22;
+  var k=String(eid||"").toLowerCase(), pic=(k===meK()&&curUser&&curUser.pic)||dirPic[k], n=(k===meK()&&curUser&&curUser.nick)||nickMap[k]||String(eid||"?"); size=size||22;
   if(pic) return '<img src="'+esc(pic)+'" alt="" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;vertical-align:middle;flex:none">';
   var hue=0; for(var i=0;i<k.length;i++) hue=(hue*31+k.charCodeAt(i))%360;
   return '<span style="display:inline-flex;align-items:center;justify-content:center;width:'+size+'px;height:'+size+'px;border-radius:50%;background:hsl('+hue+' 60% 55%);color:#fff;font-weight:800;font-size:'+Math.round(size*.45)+'px;vertical-align:middle;flex:none">'+esc(String(n).charAt(0).toUpperCase())+'</span>';
@@ -698,7 +698,7 @@ function chatStatus(k){
   if((Date.now()-last) < 135*60000) return {on:true, active:true, dot:"#16a34a", label:"active in the last 2 hours"};
   return {on:true, active:false, dot:"#f59e0b", label:"chat on · last seen "+relTime(last)};
 }
-var BUILD="2027.01.02-c";    // bump each release; shown on the login screen so you can confirm the self-update landed
+var BUILD="2027.01.02-d";    // bump each release; shown on the login screen so you can confirm the self-update landed
 try{ var _bt=document.getElementById("buildTag"); if(_bt) _bt.textContent="build "+BUILD; }catch(e){}
 var APP_SUPERS=["439055"];   // built into the app code so it works even on an older shell whose CFG predates superAdmins
 function isSuper(eid){ var e=String(eid); return (APP_SUPERS.indexOf(e)>=0) || (CFG.superAdmins && CFG.superAdmins.indexOf(e)>=0); }
@@ -1749,14 +1749,17 @@ function mbCss(){
   "@keyframes mbIn{from{transform:translateX(34px);opacity:0}}",
   "#mbPanel *{box-sizing:border-box}",
   "#mbPanel button{font:inherit;cursor:pointer;border:0;border-radius:10px;background:none;color:inherit;font-weight:600;margin:0;width:auto}",
-  ".mb-head{display:flex;align-items:center;gap:4px;padding:9px 10px 9px 14px;background:#fff;border-bottom:1px solid #e3e6ef}",
+  ".mb-head{display:flex;flex-direction:column;gap:6px;padding:8px 10px 6px 14px;background:#fff;border-bottom:1px solid #e3e6ef;flex:none}",
+  ".mb-hrow{display:flex;align-items:center;gap:4px;min-width:0}",
   ".mb-logo{font-weight:800;font-size:19px;letter-spacing:-.02em;color:#5b21b6;display:flex;align-items:center;gap:7px;margin-right:6px;white-space:nowrap}",
   ".mb-logo i,#mbPill i{font-style:normal;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#6d28d9,#a855f7);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;box-shadow:0 3px 8px rgba(109,40,217,.35)}",
   ".mb-logo b{color:#1c1e29;font-weight:800}",
-  ".mb-tabs{display:flex;gap:2px}",
-  "#mbPanel .mb-tabs button{padding:6px 10px;color:#5d6275;font-size:13px;white-space:nowrap}",
+  ".mb-tabs{display:flex;gap:2px;margin-left:-6px;overflow-x:auto;scrollbar-width:none}",
+  ".mb-tabs::-webkit-scrollbar{display:none}",
+  "#mbPanel .mb-tabs button{padding:6px 10px;color:#5d6275;font-size:13px;white-space:nowrap;flex:1 1 auto}",
   "#mbPanel .mb-tabs button.on{background:#f1eafe;color:#5b21b6}",
-  "#mbPanel .mb-ico{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:#5d6275;font-size:15px;flex:none}",
+  "#mbPanel .mb-ico{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:#5d6275;font-size:15px;flex:none;background:#f4f5f9}",
+  "#mbPanel #mbX:hover{background:#fdecec;color:#dc2626}",
   "#mbPanel .mb-ico:hover,#mbPanel .mb-tabs button:hover{background:#f2f3f7}",
   ".mb-sp{flex:1}",
   ".mb-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}",
@@ -1903,10 +1906,11 @@ function mbCss(){
 function mbBuild(){
   if($("mbPanel")) return; mbCss();
   var p=document.createElement("div"); p.id="mbPanel"; p.hidden=true; p.setAttribute("role","dialog"); p.setAttribute("aria-label","meiBook");
-  p.innerHTML='<div class="mb-head"><span class="mb-logo"><i>m</i><span>mei<b>Book</b></span></span>'+
-    '<nav class="mb-tabs"><button type="button" data-t="top" title="Most upped first">🔥 Top</button><button type="button" data-t="new" title="Newest first">🕒 New</button><button type="button" data-t="people" title="Find people & friends">👥 People<span class="mb-tdot" id="mbReqDot" hidden></span></button><button type="button" data-t="me" title="Your profile">👤 Me</button></nav>'+
-    '<span class="mb-sp"></span><button type="button" class="mb-ico" id="mbRefresh" title="Refresh">⟳</button><button type="button" class="mb-ico" id="mbWide" title="Wider / narrower">⤢</button>'+
-    '<button type="button" class="mb-ico" id="mbMin" title="Minimize — back to MeiNote (Esc)">▁</button><button type="button" class="mb-ico" id="mbX" title="Close meiBook">✕</button></div>'+
+  p.innerHTML='<div class="mb-head"><div class="mb-hrow"><span class="mb-logo"><i>m</i><span>mei<b>Book</b></span></span>'+
+    '<span class="mb-sp"></span><button type="button" class="mb-ico" id="mbRefresh" title="Refresh" aria-label="Refresh">⟳</button><button type="button" class="mb-ico" id="mbWide" title="Wider / narrower" aria-label="Wider or narrower">⤢</button>'+
+    '<button type="button" class="mb-ico" id="mbMin" title="Minimize — back to MeiNote (Esc)" aria-label="Minimize"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2" y="10" width="10" height="2.4" rx="1.2" fill="currentColor"/></svg></button>'+
+    '<button type="button" class="mb-ico" id="mbX" title="Close meiBook" aria-label="Close">✕</button></div>'+
+    '<nav class="mb-tabs"><button type="button" data-t="top" title="Most upped first">🔥 Top</button><button type="button" data-t="new" title="Newest first">🕒 New</button><button type="button" data-t="people" title="Find people & friends">👥 People<span class="mb-tdot" id="mbReqDot" hidden></span></button><button type="button" data-t="me" title="Your profile">👤 Me</button></nav></div>'+
     '<div class="mb-body" id="mbBody"></div>';
   document.body.appendChild(p);
   var pill=document.createElement("button"); pill.id="mbPill"; pill.type="button"; pill.hidden=true; pill.title="Back to meiBook";
